@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Blackjack</title>
+    <link rel="stylesheet" href="./styles.css" />
+    <style>
+      /* Fallback styling: keeps the preview usable even if styles.css is not loaded. */
+      :root { --ink:#24160f; --paper:#f6e5b6; --gold:#f6cf68; --felt:#075c3d; }
+      * { box-sizing:border-box; }
+      html,body { min-height:100%; margin:0; }
+      body { background:#17120f; color:var(--paper); font-family:"Courier New",monospace; image-rendering:pixelated; }
+      button { font:inherit; cursor:pointer; }
+      .app-shell { min-height:100vh; overflow:hidden; }
+      .screen { min-height:100vh; display:grid; place-items:center; padding:3rem 1.25rem; transition:opacity 320ms ease,transform 420ms ease; }
+      .is-hidden { display:none !important; }
+      .fade-in { animation:screen-in 420ms ease both; }
+      .fade-out { animation:screen-out 260ms ease both; }
+      @keyframes screen-in { from { opacity:0; transform:scale(1.025); } to { opacity:1; transform:scale(1); } }
+      @keyframes screen-out { from { opacity:1; } to { opacity:0; } }
+      .title-screen,.table-screen { background-color:var(--felt); background-image:linear-gradient(rgba(3,42,28,.18),rgba(3,42,28,.18)),url("./assets/table-felt.png"); background-size:auto,128px 128px; }
+      .title-screen::before,.table-screen::before { content:""; position:fixed; inset:0; pointer-events:none; background:repeating-linear-gradient(0deg,rgba(0,0,0,.08) 0 2px,transparent 2px 4px); }
+      .title-panel,.table-panel { position:relative; width:min(90vw,720px); padding:clamp(2rem,7vw,5rem) 1rem; text-align:center; border:8px solid #3a1f13; outline:4px solid var(--gold); background:rgba(3,54,36,.82); box-shadow:12px 12px 0 rgba(0,0,0,.38); }
+      .eyebrow { color:var(--gold); font-size:.8rem; letter-spacing:.16em; margin:0 0 1.2rem; }
+      .title-logo { display:block; width:min(92%,560px); height:auto; margin:0 auto; image-rendering:pixelated; }
+      .subtitle { margin:1.6rem 0 3rem; color:#d7f2cb; }
+      .chip-row { display:flex; justify-content:center; gap:clamp(1.5rem,8vw,5rem); flex-wrap:wrap; }
+      .chip-button { width:225px; height:225px; padding:0; border:0; background:transparent; transition:transform 140ms ease,filter 140ms ease; }
+      .chip-button img { display:block; width:100%; height:100%; object-fit:contain; image-rendering:pixelated; }
+      .chip-button:hover,.chip-button:focus-visible { transform:translateY(-8px) scale(1.05); filter:brightness(1.15); }
+      .table-panel h2,.book-page h2 { font-size:clamp(1.8rem,5vw,3rem); color:#fff1ad; margin:.3rem 0 2rem; }
+      .table-placeholder { display:flex; justify-content:center; gap:1rem; margin:2rem; }
+      .card-placeholder { width:75px; height:105px; display:grid; place-items:center; color:#9e2d2d; background:#f8edca; border:5px solid #24160f; box-shadow:5px 5px 0 rgba(0,0,0,.4); font-size:2rem; }
+      .placeholder-copy { color:#d7f2cb; }
+      .back-button { margin-top:1.5rem; padding:.75rem 1rem; color:var(--ink); background:var(--gold); border:4px solid #3a1f13; box-shadow:4px 4px 0 #1b100b; font-weight:700; }
+      .rules-screen { background:#281b18; }
+      .rule-book { display:flex; width:min(94vw,850px); filter:drop-shadow(12px 12px 0 rgba(0,0,0,.4)); }
+      .book-spine { width:42px; background:#682c24; border:6px solid #1f100d; }
+      .book-page { position:relative; flex:1; min-height:650px; padding:2.5rem clamp(1.4rem,6vw,4.5rem); color:var(--ink); background:var(--paper); border:6px solid #1f100d; }
+      .book-header { border-bottom:4px solid #c29a5a; padding-bottom:1rem; }
+      .book-header .eyebrow { color:#88532a; } .book-page h2 { color:#682c24; text-shadow:2px 2px 0 #d1a566; margin-bottom:.2rem; }
+      .bookmarks { position:absolute; top:42px; right:-39px; display:grid; gap:8px; }
+      .bookmark { width:105px; padding:.65rem .4rem; border:4px solid #1f100d; border-left:0; color:white; text-align:left; font-weight:700; }
+      .bookmark.is-selected { transform:translateX(10px); } .bookmark-red { background:#a7362f; } .bookmark-yellow { background:#bd8d28; } .bookmark-blue { background:#2e6492; } .bookmark-purple { background:#744b8f; }
+      .rule-content { min-height:360px; padding:1.5rem 0; line-height:1.7; } .rule-content h3 { color:#682c24; margin-top:0; } .rule-content ul { padding-left:1.4rem; }
+      @media (max-width:620px) { .bookmarks { position:static; display:flex; flex-wrap:wrap; margin-top:1rem; } .bookmark { border-left:4px solid #1f100d; width:auto; } .bookmark.is-selected { transform:none; } .book-page { min-height:auto; } }
+    </style>
+  </head>
+  <body>
+    <main id="app" class="app-shell">
+      <section id="title-screen" class="screen title-screen" aria-labelledby="game-title">
+        <div class="title-panel">
+          <p class="eyebrow">TEAM STACK, CRACKLE, POP!</p>
+          <img id="game-title" class="title-logo" src="./logo.png" alt="Blackjack" />
+          <p class="subtitle">A game of chance and strategy</p>
+
+          <div class="chip-row" aria-label="Main menu">
+            <button class="chip-button" type="button" data-action="play" aria-label="Play">
+              <img src="./play-button.png" alt="Play" />
+            </button>
+            <button class="chip-button" type="button" data-action="rules" aria-label="Rules">
+              <img src="./rules-button.png" alt="Rules" />
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section id="table-screen" class="screen table-screen is-hidden" aria-labelledby="table-heading">
+        <div class="table-panel">
+          <p class="eyebrow">BLACKJACK TABLE</p>
+          <h2 id="table-heading">Your hand is ready</h2>
+          <div class="table-placeholder">
+            <div class="card-placeholder">?</div>
+            <div class="card-placeholder">?</div>
+          </div>
+          <!-- TODO: Replace this preview with the team's actual blackjack table screen. -->
+          <p class="placeholder-copy">The game table will be connected here.</p>
+          <button class="back-button" type="button" data-action="home">Back to title</button>
+        </div>
+      </section>
+
+      <section id="rules-screen" class="screen rules-screen is-hidden" aria-labelledby="rules-heading">
+        <div class="rule-book">
+          <div class="book-spine" aria-hidden="true"></div>
+          <div class="book-page">
+            <div class="book-header">
+              <p class="eyebrow">PLAYER'S GUIDE</p>
+              <h2 id="rules-heading">Rules</h2>
+            </div>
+
+            <nav class="bookmarks" aria-label="Rule sections">
+              <button class="bookmark bookmark-red is-selected" type="button" data-rule="basics">Basics</button>
+              <button class="bookmark bookmark-yellow" type="button" data-rule="turn">Your turn</button>
+              <button class="bookmark bookmark-blue" type="button" data-rule="dealer">Dealer</button>
+              <button class="bookmark bookmark-purple" type="button" data-rule="winning">Winning</button>
+            </nav>
+
+            <article id="rule-content" class="rule-content"></article>
+            <button class="back-button" type="button" data-action="home">Back to title</button>
+          </div>
+        </div>
+      </section>
+    </main>
+    <script src="./app.js" defer></script>
+  </body>
+</html>
