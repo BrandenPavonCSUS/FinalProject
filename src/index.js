@@ -8,6 +8,14 @@ export { Wallet } from './money/Wallet.js';
 export { Referee } from './winning/Referee.js';
 export { RoundResult } from './shared/enums.js';
 
+// cards, players and the table (SCRUM-6)
+export { Card, Suit, Rank, SUITS, RANKS } from './cards/Card.js';
+export { Deck, CARDS_PER_DECK } from './cards/Deck.js';
+export { Hand, BLACKJACK } from './cards/Hand.js';
+export { Player, STARTING_CHIPS } from './players/Player.js';
+export { BlackjackGame, MAX_SEATS } from './game/BlackjackGame.js';
+export { GameState } from './game/GameState.js';
+
 // base types and provided implementations
 export { Participant } from './dealer/Participant.js';
 export { DealerHitRule, StandOnAll17, HitSoft17, DEALER_STANDS_ON } from './dealer/hitRules.js';
