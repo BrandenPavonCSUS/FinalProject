@@ -1,7 +1,8 @@
 const screens = {
   title: document.querySelector('#title-screen'),
   table: document.querySelector('#table-screen'),
-  rules: document.querySelector('#rules-screen')
+  rules: document.querySelector('#rules-screen'),
+  endgame: document.querySelector('#endgame-screen')
 };
 
 // TODO: Edit these sections if the team changes any of the rules.
@@ -57,6 +58,65 @@ function showScreen(name) {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
+function endGame(result, playerTotal, dealerTotal, balance) {
+  const resultText = document.querySelector('#game-result');
+
+  const winnerBanner = document.querySelector('#winner-banner');
+  winnerBanner.hidden = !(result === 'WIN' || result === 'BLACKJACK');
+
+  const results = {
+    WIN: 'You Win!',
+    LOSE: 'Dealer Wins!',
+    PUSH: "It's a Tie!",
+    BLACKJACK: 'Blackjack!',
+    BUST: 'You Busted!'
+  };
+
+  resultText.textContent = results[result] || 'Round Complete';
+
+  // Reset previous result styling
+  resultText.classList.remove(
+    'result-win',
+    'result-loss',
+    'result-push'
+  );
+
+  if (result === 'WIN' || result === 'BLACKJACK') {
+    resultText.classList.add('result-win');
+  } else if (result === 'LOSE' || result === 'BUST') {
+    resultText.classList.add('result-loss');
+  } else {
+    resultText.classList.add('result-push');
+  }
+
+  document.querySelector('#final-player').textContent =
+    playerTotal;
+
+  document.querySelector('#final-dealer').textContent =
+    dealerTotal;
+
+  document.querySelector('#final-balance').textContent =
+    balance;
+
+  showScreen('endgame');
+}
+
+function playAgain() {
+  // Clear previous results.
+  document.querySelector('#game-result').textContent = '';
+
+  document.querySelector('#winner-banner').hidden = true;
+
+  document.querySelector('#final-player').textContent = '0';
+
+  document.querySelector('#final-dealer').textContent = '0';
+
+  document.querySelector('#final-balance').textContent = '0';
+
+  // Return to the Blackjack table.
+  showScreen('table');
+}
+
 function renderRule(name) {
   const rule = rules[name];
   document.querySelector('#rule-content').innerHTML = `<h3>${rule.title}</h3>${rule.content}`;
@@ -69,5 +129,6 @@ document.querySelectorAll('[data-action="play"]').forEach((button) => button.add
 document.querySelectorAll('[data-action="rules"]').forEach((button) => button.addEventListener('click', () => { renderRule('basics'); showScreen('rules'); }));
 document.querySelectorAll('[data-action="home"]').forEach((button) => button.addEventListener('click', () => showScreen('title')));
 document.querySelectorAll('[data-rule]').forEach((button) => button.addEventListener('click', () => renderRule(button.dataset.rule)));
-
+document.querySelectorAll('[data-action="replay"]').forEach((button) => button.addEventListener('click', playAgain));
+document.querySelectorAll('[data-action="endgame"]').forEach((button) => button.addEventListener('click', () => endGame('WIN', 21, 18, 1150)));
 renderRule('basics');
