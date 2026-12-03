@@ -66,11 +66,50 @@
         </div>
       </section>
 
+      <section id="lobby-screen" class="screen table-screen is-hidden" aria-labelledby="lobby-heading">
+        <div class="table-layout">
+          <img class="table-logo" src="./logo.png" alt="Blackjack" />
+
+          <div class="table-panel lobby-panel">
+            <h2 id="lobby-heading" class="lobby-heading">Join a table</h2>
+
+            <label class="lobby-label" for="player-name">Your name</label>
+            <input id="player-name" class="lobby-input" type="text" autocomplete="nickname"
+                   maxlength="12" placeholder="Up to 12 characters" />
+
+            <div class="lobby-options">
+              <section class="lobby-option" aria-labelledby="create-heading">
+                <h3 id="create-heading">New table</h3>
+                <p>Start a room and share its code with friends. You will be the host.</p>
+                <button class="lobby-button create-button" type="button" data-action="create-room">Create room</button>
+              </section>
+
+              <section class="lobby-option" aria-labelledby="join-heading">
+                <h3 id="join-heading">Friend's table</h3>
+                <label class="lobby-label" for="room-code">Room code</label>
+                <input id="room-code" class="lobby-input code-input" type="text" autocomplete="off"
+                       autocapitalize="characters" spellcheck="false" maxlength="6" placeholder="AB12CD" />
+                <button class="lobby-button join-button" type="button" data-action="join-room">Join room</button>
+              </section>
+            </div>
+
+            <p id="lobby-message" class="lobby-message" role="alert" hidden></p>
+
+            <button class="back-button" type="button" data-action="home">Back to title</button>
+          </div>
+        </div>
+      </section>
+
       <section id="table-screen" class="screen table-screen is-hidden" aria-labelledby="table-heading">
         <div class="table-layout">
           <img class="table-logo" src="./logo.png" alt="Blackjack" />
 
           <div class="table-panel game-table">
+            <p class="room-info">
+              Room code <strong id="room-code-label" class="room-code">------</strong>
+              <span id="room-count" class="room-count"></span>
+            </p>
+
             <section class="dealer-area" aria-label="Dealer">
               <p class="seat-name">Dealer</p>
               <div id="dealer-cards" class="cards" aria-label="Dealer's cards"></div>
@@ -169,6 +208,7 @@
       </section>
     </main>
     <script src="./app.js" defer></script>
+    <script src="./lobby.js" type="module"></script>
     <script src="./table.js" type="module"></script>
   </body>
 </html>

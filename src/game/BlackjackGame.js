@@ -41,6 +41,18 @@ export class BlackjackGame {
 
   isHost(playerId) { return playerId === this.#hostId; }
 
+  // hand the host role to another seated player, for example when the host leaves
+  transferHost(playerId) {
+    if (!this.getPlayer(playerId)) return false;
+    this.#hostId = playerId;
+    return true;
+  }
+
+  // a round is under way: new arrivals wait and the host cannot deal again yet
+  isRoundInProgress() {
+    return this.#state === GameState.PLAYER_TURNS || this.#state === GameState.DEALER_TURN;
+  }
+
   getDealer() { return this.#dealer; }
 
   getState() { return this.#state; }
@@ -90,7 +102,10 @@ export class BlackjackGame {
     if (!this.canDeal(playerId)) return false;
 
     const players = this.getPlayers();
-    for (const player of players) player.resetHand();
+    for (const player of players) {
+      player.resetHand();
+      player.setWaitingForNextRound(false);
+    }
     this.#dealer.resetHand();
     this.#deck = this.#deckFactory();
 

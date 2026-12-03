@@ -2,7 +2,8 @@ const screens = {
   title: document.querySelector('#title-screen'),
   table: document.querySelector('#table-screen'),
   rules: document.querySelector('#rules-screen'),
-  endgame: document.querySelector('#endgame-screen')
+  endgame: document.querySelector('#endgame-screen'),
+  lobby: document.querySelector('#lobby-screen')
 };
 
 // TODO: Edit these sections if the team changes any of the rules.
@@ -125,7 +126,10 @@ function renderRule(name) {
   });
 }
 
-document.querySelectorAll('[data-action="play"]').forEach((button) => button.addEventListener('click', () => showScreen('table')));
+// Play opens the create/join lobby (SCRUM-29).
+// TODO (Taranveer): put the Single Player / Multiplayer choice between these screens:
+//   Multiplayer -> showScreen('lobby'); Single Player -> the solo table with a bot (SCRUM-51).
+document.querySelectorAll('[data-action="play"]').forEach((button) => button.addEventListener('click', () => showScreen('lobby')));
 document.querySelectorAll('[data-action="rules"]').forEach((button) => button.addEventListener('click', () => { renderRule('basics'); showScreen('rules'); }));
 document.querySelectorAll('[data-action="home"]').forEach((button) => button.addEventListener('click', () => showScreen('title')));
 document.querySelectorAll('[data-rule]').forEach((button) => button.addEventListener('click', () => renderRule(button.dataset.rule)));

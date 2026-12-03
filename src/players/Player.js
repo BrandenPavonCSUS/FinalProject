@@ -12,6 +12,7 @@ export class Player extends Participant {
   #id;
   #wallet;
   #seatNumber = null;
+  #waitingForNextRound = false;
 
   constructor({ id, name, wallet = new Wallet(STARTING_CHIPS), hand = new Hand() }) {
     super(name, hand);
@@ -33,6 +34,11 @@ export class Player extends Participant {
   sitAt(seatNumber) { this.#seatNumber = seatNumber; }
 
   leaveSeat() { this.#seatNumber = null; }
+
+  // true for someone who joined during a round; they sit out until the next deal (SCRUM-29)
+  isWaitingForNextRound() { return this.#waitingForNextRound; }
+
+  setWaitingForNextRound(waiting) { this.#waitingForNextRound = waiting === true; }
 
   // a bust or 21 ends the turn; Stand is added with turn order in SCRUM-30
   isTurnOver() {
