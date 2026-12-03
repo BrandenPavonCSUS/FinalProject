@@ -167,15 +167,22 @@ button { font: inherit; cursor: pointer; }
 .seat .cards .card + .card { margin-left: -20px; }
 
 .table-controls { margin-top: 2rem; display: grid; justify-items: center; gap: .8rem; }
-/* DEAL sprite strip in ui/assets/deal-button.png: normal, pressed, disabled (44 x 19 each) */
+/* DEAL chip (ui/assets/deal-chip.png, 67 x 60 pixel art) drawn at 2x */
 .deal-button {
-  width: 132px; height: 57px; padding: 0; border: 0;
-  background: url("./assets/deal-button.png") 0 0 / 396px 57px no-repeat;
+  width: 134px; height: 120px; padding: 0; border: 0;
+  background: url("./assets/deal-chip.png") center / 134px 120px no-repeat;
   image-rendering: pixelated;
+  filter: drop-shadow(4px 5px 0 rgba(0, 0, 0, .4));
+  transition: transform 140ms ease, filter 140ms ease;
 }
-.deal-button:hover:not(:disabled), .deal-button:active:not(:disabled) { background-position: -132px 0; }
-.deal-button:focus-visible { outline: 3px solid var(--gold); outline-offset: 4px; }
-.deal-button:disabled { background-position: -264px 0; cursor: not-allowed; }
+.deal-button:hover:not(:disabled), .deal-button:focus-visible:not(:disabled) {
+  transform: translateY(-6px) scale(1.05);
+  filter: drop-shadow(4px 9px 0 rgba(0, 0, 0, .4)) brightness(1.15);
+}
+.deal-button:active:not(:disabled) { transform: translateY(2px); filter: drop-shadow(2px 2px 0 rgba(0, 0, 0, .4)); }
+.deal-button:focus-visible { outline: 3px solid var(--gold); outline-offset: 4px; border-radius: 50%; }
+/* not the host, or cards already dealt: grey chip */
+.deal-button:disabled { cursor: not-allowed; filter: grayscale(1) brightness(.6) drop-shadow(4px 5px 0 rgba(0, 0, 0, .4)); }
 .table-status { margin: 0; color: #d7f2cb; }
 .table-status code { color: #fff1ad; }
 
@@ -183,3 +190,97 @@ button { font: inherit; cursor: pointer; }
   .seats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .seat:nth-child(n) { margin-top: 0; }
 }
+
+/* ---------- End game screen (SCRUM-53, Josh) ---------- */
+/* Endgame Sprite Buttons */
+
+.sprite-button {
+  background-image: url("./assets/endgame_buttons.png");
+  background-repeat: no-repeat;
+  background-size: 660px 234px;
+  background-color: transparent;
+  image-rendering: pixelated;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.sprite-button:disabled { cursor: not-allowed; }
+.sprite-button:focus-visible { outline: 2px solid gold; outline-offset: 4px; }
+
+/* End Game Button */
+
+.end-game-button {
+  width: 180px;
+  height: 57px;
+  background-position: -6px -6px;
+}
+
+.end-game-button:active { background-position: -195px -6px; }
+.end-game-button:disabled { background-position: -384px -6px; }
+
+/* Play Again Button */
+
+.play-again-button {
+  width: 210px;
+  height: 57px;
+  background-position: -6px -69px;
+}
+
+.play-again-button:active { background-position: -225px -69px; }
+.play-again-button:disabled { background-position: -444px -69px; }
+
+/* Home Button */
+
+.home-sprite-button {
+  width: 132px;
+  height: 57px;
+  background-position: -6px -132px;
+}
+
+.home-sprite-button:active { background-position: -147px -132px; }
+.home-sprite-button:disabled { background-position: -288px -132px; }
+
+/* Winner Banner */
+
+.winner-banner {
+  width: 117px;
+  height: 33px;
+  background-image: url("./assets/endgame_buttons.png");
+  background-repeat: no-repeat;
+  background-size: 660px 234px;
+  background-position: -6px -195px;
+  image-rendering: pixelated;
+  margin: 20px auto;
+}
+
+.winner-banner[hidden] { display: none; }
+
+/* Endgame Screen Layout */
+
+.endgame-panel { text-align: center; }
+
+.endgame-stats {
+  margin: 24px 0;
+  font-size: 1.2rem;
+  line-height: 1.8;
+}
+
+.endgame-buttons {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  margin-top: 24px;
+}
+
+#game-result {
+  font-size: 2rem;
+  margin: 16px 0;
+}
+
+.result-win { color: var(--gold); }
+.result-loss { color: #ff8080; }
+.result-push { color: var(--paper); }

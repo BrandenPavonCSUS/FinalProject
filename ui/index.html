@@ -87,12 +87,64 @@
               </p>
             </div>
 
+            <!-- End Game Button (SCRUM-53) -->
+            <button class="sprite-button end-game-button"
+                type="button"
+                data-action="endgame"
+                aria-label="End Game">
+            </button>
+
             <button class="back-button" type="button" data-action="home">Back to title</button>
           </div>
 
           <h2 id="table-heading" class="table-caption">Blackjack table</h2>
         </div>
       </section>
+
+      <!-- Endgame Screen -->
+<section id="endgame-screen"
+         class="screen table-screen is-hidden"
+         aria-labelledby="endgame-heading">
+
+  <div class="table-panel endgame-panel">
+
+    <h2 id="endgame-heading">Game Over</h2>
+
+    <div id="winner-banner"
+         class="winner-banner"
+         role="img"
+         aria-label="Winner"
+         hidden>
+    </div>
+
+    <h3 id="game-result"></h3>
+
+    <div class="endgame-stats">
+      <p>Player Total: <span id="final-player">0</span></p>
+
+      <p>Dealer Total: <span id="final-dealer">0</span></p>
+
+      <p>Chip Balance: <span id="final-balance">0</span></p>
+    </div>
+
+    <div class="endgame-buttons">
+
+      <button class="sprite-button play-again-button"
+              type="button"
+              data-action="replay"
+              aria-label="Play Again">
+      </button>
+
+      <button class="sprite-button home-sprite-button"
+              type="button"
+              data-action="home"
+              aria-label="Home">
+      </button>
+
+    </div>
+
+  </div>
+</section>
 
       <section id="rules-screen" class="screen rules-screen is-hidden" aria-labelledby="rules-heading">
         <div class="rule-book">
