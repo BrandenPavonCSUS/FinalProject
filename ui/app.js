@@ -3,7 +3,8 @@ const screens = {
   table: document.querySelector('#table-screen'),
   rules: document.querySelector('#rules-screen'),
   endgame: document.querySelector('#endgame-screen'),
-  lobby: document.querySelector('#lobby-screen')
+  lobby: document.querySelector('#lobby-screen'),
+  mode: document.querySelector('#mode-screen')
 };
 
 // TODO: Edit these sections if the team changes any of the rules.
@@ -126,10 +127,14 @@ function renderRule(name) {
   });
 }
 
-// Play opens the create/join lobby (SCRUM-29).
-// TODO (Taranveer): put the Single Player / Multiplayer choice between these screens:
-//   Multiplayer -> showScreen('lobby'); Single Player -> the solo table with a bot (SCRUM-51).
-document.querySelectorAll('[data-action="play"]').forEach((button) => button.addEventListener('click', () => showScreen('lobby')));
+// Play opens the mode screen: Single Player or Multiplayer.
+// Multiplayer opens the create/join lobby (SCRUM-29).
+// TODO (SCRUM-51, Vishruti): Single Player should start a solo table with a bot.
+document.querySelectorAll('[data-action="play"]').forEach((button) => button.addEventListener('click', () => showScreen('mode')));
+document.querySelectorAll('[data-action="multiplayer"]').forEach((button) => button.addEventListener('click', () => showScreen('lobby')));
+document.querySelectorAll('[data-action="single-player"]').forEach((button) => button.addEventListener('click', () => {
+  document.querySelector('#mode-message').textContent = 'Single player against a bot is coming soon. Choose Multiplayer to play now.';
+}));
 document.querySelectorAll('[data-action="rules"]').forEach((button) => button.addEventListener('click', () => { renderRule('basics'); showScreen('rules'); }));
 document.querySelectorAll('[data-action="home"]').forEach((button) => button.addEventListener('click', () => showScreen('title')));
 document.querySelectorAll('[data-rule]').forEach((button) => button.addEventListener('click', () => renderRule(button.dataset.rule)));

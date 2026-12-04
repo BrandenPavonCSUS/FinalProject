@@ -66,6 +66,26 @@
         </div>
       </section>
 
+      <section id="mode-screen" class="screen table-screen is-hidden" aria-labelledby="mode-heading">
+        <div class="table-panel mode-panel">
+          <p class="eyebrow">BLACKJACK TABLE</p>
+          <img class="mode-logo" src="./logo.png" alt="Blackjack" />
+          <h2 id="mode-heading" class="mode-prompt">Choose how you want to play</h2>
+
+          <div class="mode-row" aria-label="Game mode">
+            <button class="mode-button" type="button" data-action="single-player" aria-label="Single player">
+              <img src="./assets/mode-single-player.png" alt="" />
+            </button>
+            <button class="mode-button" type="button" data-action="multiplayer" aria-label="Multiplayer">
+              <img src="./assets/mode-multiplayer.png" alt="" />
+            </button>
+          </div>
+
+          <p id="mode-message" class="table-status" role="status" aria-live="polite"></p>
+          <button class="back-button" type="button" data-action="home">Back to title</button>
+        </div>
+      </section>
+
       <section id="lobby-screen" class="screen table-screen is-hidden" aria-labelledby="lobby-heading">
         <div class="table-layout">
           <img class="table-logo" src="./logo.png" alt="Blackjack" />
