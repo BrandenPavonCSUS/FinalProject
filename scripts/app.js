@@ -5,8 +5,13 @@
 //   POST /api/rooms                    { name }      create a room      -> { code, playerId }
 //   POST /api/rooms/CODE/players       { name }      join a room        -> { code, playerId }
 //   GET  /api/rooms/CODE?playerId=ID                 what that player sees
-//   POST /api/rooms/CODE/deal          { playerId }  host deals (SCRUM-6)
+//   POST /api/rooms/CODE/bet           { playerId, amount }  place a wager before dealing
+//   POST /api/rooms/CODE/unbet         { playerId }  withdraw the wager before dealing
+//   POST /api/rooms/CODE/deal          { playerId }  host deals after a wager is placed (SCRUM-6)
+//   POST /api/rooms/CODE/action        { playerId, action }  choose hit | stand | double | split on your turn
+//   POST /api/rooms/CODE/next          { playerId }  host opens the next round after results
 //   POST /api/rooms/CODE/leave         { playerId }  leave the table
+// bet, unbet, deal, action and next return the same view as GET
 
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
@@ -69,9 +74,30 @@ async function handleApi(req, res, url, rooms) {
   if (req.method === 'GET' && !action) {
     return sendJson(res, 200, room.getStateFor(url.searchParams.get('playerId')));
   }
+  if (req.method === 'POST' && action === 'bet') {
+    const { playerId, amount } = await readJson(req);
+    const result = room.placeBet(playerId, amount);
+    if (!result.ok) return sendJson(res, 400, { error: result.error });
+    return sendJson(res, 200, room.getStateFor(playerId));
+  }
+  if (req.method === 'POST' && action === 'unbet') {
+    const { playerId } = await readJson(req);
+    if (!room.cancelBet(playerId)) return sendJson(res, 409, { error: 'There is no bet to take back.' });
+    return sendJson(res, 200, room.getStateFor(playerId));
+  }
   if (req.method === 'POST' && action === 'deal') {
     const { playerId } = await readJson(req);
-    if (!room.startGame(playerId)) return sendJson(res, 403, { error: 'Only the host can deal, before the round starts.' });
+    if (!room.startGame(playerId)) return sendJson(res, 403, { error: 'Only the host can deal, once someone has bet.' });
+    return sendJson(res, 200, room.getStateFor(playerId));
+  }
+  if (req.method === 'POST' && action === 'action') {
+    const { playerId, action: move } = await readJson(req);
+    if (!room.act(playerId, move)) return sendJson(res, 409, { error: 'You cannot do that right now.' });
+    return sendJson(res, 200, room.getStateFor(playerId));
+  }
+  if (req.method === 'POST' && action === 'next') {
+    const { playerId } = await readJson(req);
+    if (!room.nextRound(playerId)) return sendJson(res, 403, { error: 'Only the host can start the next round, after the results.' });
     return sendJson(res, 200, room.getStateFor(playerId));
   }
   if (req.method === 'POST' && action === 'leave') {

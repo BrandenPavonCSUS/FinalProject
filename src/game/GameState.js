@@ -1,8 +1,16 @@
 // Blackjack Game - Round Phases
 
 export const GameState = Object.freeze({
-  WAITING_FOR_PLAYERS: 'WAITING_FOR_PLAYERS', // before the first deal
-  PLAYER_TURNS: 'PLAYER_TURNS',               // cards are dealt; players act (SCRUM-30)
-  DEALER_TURN: 'DEALER_TURN',                 // the dealer draws (SCRUM-31)
-  ROUND_OVER: 'ROUND_OVER',                   // results shown; the host may deal again
+  WAITING_FOR_PLAYERS: 'WAITING_FOR_PLAYERS', // wagering is open; the host deals after the first bet
+  PLAYER_TURNS: 'PLAYER_TURNS',               // cards are out; players hit, stand, double or split
+  DEALER_TURN: 'DEALER_TURN',                 // dealer reveals, draws, and settles wagers
+  ROUND_OVER: 'ROUND_OVER',                   // results are visible; the host opens another round
+});
+
+// actions allowed for the hand currently playing
+export const PlayerAction = Object.freeze({
+  HIT: 'hit',
+  STAND: 'stand',
+  DOUBLE: 'double',
+  SPLIT: 'split',
 });

@@ -14,7 +14,7 @@ export { Deck, CARDS_PER_DECK } from './cards/Deck.js';
 export { Hand, BLACKJACK } from './cards/Hand.js';
 export { Player, STARTING_CHIPS } from './players/Player.js';
 export { BlackjackGame, MAX_SEATS } from './game/BlackjackGame.js';
-export { GameState } from './game/GameState.js';
+export { GameState, PlayerAction } from './game/GameState.js';
 
 // rooms players create or join with a code (SCRUM-29)
 export { GameRoom } from './rooms/GameRoom.js';

@@ -7,13 +7,23 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { createApp } from '../scripts/app.js';
+import { Card, Deck, RoomManager, Suit } from '../src/index.js';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 let server;
 let base;
 
+// the next deal uses these ranks in order; an empty list means a regular shuffled deck
+let nextRanks = [];
+function deckFactory() {
+  if (nextRanks.length === 0) return Deck.shuffled();
+  const queue = nextRanks.map((r) => new Card(r, Suit.HEARTS));
+  nextRanks = [];
+  return { draw: () => queue.shift() ?? null, cardsRemaining: () => queue.length };
+}
+
 before(async () => {
-  server = createServer(createApp({ root: ROOT }));
+  server = createServer(createApp({ root: ROOT, rooms: new RoomManager({ deckFactory }) }));
   await new Promise((done) => server.listen(0, done));
   base = `http://localhost:${server.address().port}`;
 });
@@ -63,6 +73,10 @@ test('only the host can deal, and others see the dealt cards', async () => {
   const host = (await call('POST', '/api/rooms', { name: 'Sam' })).data;
   const jay = (await call('POST', `/api/rooms/${host.code}/players`, { name: 'Jay' })).data;
 
+  assert.equal((await call('POST', `/api/rooms/${host.code}/deal`, { playerId: host.playerId })).status, 403, 'no bets yet');
+  await call('POST', `/api/rooms/${host.code}/bet`, { playerId: host.playerId, amount: 10 });
+  await call('POST', `/api/rooms/${host.code}/bet`, { playerId: jay.playerId, amount: 10 });
+  nextRanks = ['2', '3', '4', '5', '6', '7'];
   assert.equal((await call('POST', `/api/rooms/${host.code}/deal`, { playerId: jay.playerId })).status, 403);
   assert.equal((await call('POST', `/api/rooms/${host.code}/deal`, { playerId: host.playerId })).status, 200);
 
@@ -70,6 +84,43 @@ test('only the host can deal, and others see the dealt cards', async () => {
   assert.equal(jayView.seats[0].cards.length, 2);
   assert.equal(jayView.seats[1].cards.length, 2);
   assert.equal(jayView.dealer.total, null);
+});
+
+test('complete an API round: wager, double down, dealer turn, results and replay', async () => {
+  const host = (await call('POST', '/api/rooms', { name: 'Sam' })).data;
+  const jay = (await call('POST', `/api/rooms/${host.code}/players`, { name: 'Jay' })).data;
+  const room = `/api/rooms/${host.code}`;
+
+  assert.deepEqual(
+    await call('POST', `${room}/bet`, { playerId: host.playerId, amount: 5 }),
+    { status: 400, data: { error: 'The minimum bet is 10 chips.' } },
+  );
+  const bet = await call('POST', `${room}/bet`, { playerId: host.playerId, amount: 100 });
+  assert.equal(bet.status, 200);
+  assert.equal(bet.data.you.balance, 900);
+  assert.equal((await call('POST', `${room}/unbet`, { playerId: host.playerId })).data.you.balance, 1000);
+  assert.equal((await call('POST', `${room}/unbet`, { playerId: host.playerId })).status, 409);
+  await call('POST', `${room}/bet`, { playerId: host.playerId, amount: 100 });
+
+  // Sam has 5 and 6, dealer shows 10 with 7 hidden; Jay skips; Sam doubles and receives 10
+  nextRanks = ['5', '10', '6', '7', '10'];
+  assert.equal((await call('POST', `${room}/deal`, { playerId: host.playerId })).status, 200);
+  assert.deepEqual(
+    await call('POST', `${room}/action`, { playerId: jay.playerId, action: 'hit' }),
+    { status: 409, data: { error: 'You cannot do that right now.' } },
+  );
+  const done = await call('POST', `${room}/action`, { playerId: host.playerId, action: 'double' });
+  assert.equal(done.status, 200);
+  assert.equal(done.data.state, 'ROUND_OVER');
+  assert.deepEqual(done.data.seats[0].hands[0].result, 'WIN');
+  assert.equal(done.data.you.balance, 1200);
+
+  assert.equal((await call('POST', `${room}/next`, { playerId: jay.playerId })).status, 403);
+  const next = await call('POST', `${room}/next`, { playerId: host.playerId });
+  assert.equal(next.status, 200);
+  assert.equal(next.data.state, 'WAITING_FOR_PLAYERS');
+  assert.equal(next.data.you.balance, 1200, 'balance kept between rounds');
+  assert.equal(next.data.you.canBet, true);
 });
 
 test('leaving closes an empty room', async () => {

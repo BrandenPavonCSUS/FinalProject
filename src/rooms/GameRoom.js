@@ -48,23 +48,57 @@ export class GameRoom {
     return true;
   }
 
-  // the host starts a round by dealing (SCRUM-6)
+  // the host deals to begin a round (SCRUM-6) after a wager is placed
   startGame(playerId) {
     return this.#game.dealInitialCards(playerId);
+  }
+
+  // place a pre-deal wager; returns { ok } or { ok: false, error }
+  placeBet(playerId, amount) {
+    return this.#game.placeBet(playerId, amount);
+  }
+
+  cancelBet(playerId) {
+    return this.#game.cancelBet(playerId);
+  }
+
+  // hit, stand, double or split the active hand
+  act(playerId, action) {
+    return this.#game.act(playerId, action);
+  }
+
+  // after results, the host clears the table and players retain their chips
+  nextRound(playerId) {
+    return this.#game.startNextRound(playerId);
   }
 
   // everything one player's screen needs, as plain data; hidden cards are never sent
   getStateFor(viewerId) {
     const game = this.#game;
+    const cashier = game.getCashier();
     const dealerHand = game.getDealer().getHand();
     const viewer = game.getPlayer(viewerId);
+    const turn = game.getTurn();
     return {
       code: this.#code,
       state: game.getState(),
       maxPlayers: this.getMaxPlayers(),
+      minBet: cashier.getMinBet(),
+      maxBet: cashier.getMaxBet(),
       hostName: game.getPlayer(game.getHostId())?.getName() ?? null,
-      you: viewer ? { playerId: viewer.getId(), seat: viewer.getSeatNumber(), isHost: game.isHost(viewerId) } : null,
+      you: viewer ? {
+        playerId: viewer.getId(),
+        seat: viewer.getSeatNumber(),
+        isHost: game.isHost(viewerId),
+        balance: viewer.getWallet().getBalance(),
+        bet: game.getBet(viewerId),
+        canBet: game.canBet(viewerId),
+        inRound: game.isInRound(viewerId),
+        actions: game.getActions(viewerId),
+        canNextRound: game.canStartNextRound(viewerId),
+      } : null,
       canDeal: game.canDeal(viewerId),
+      turn: turn ? { seat: game.getPlayer(turn.playerId).getSeatNumber(), hand: turn.handIndex } : null,
       dealer: {
         cards: dealerHand.getCards().map(cardView),
         total: dealerHand.size() === 0 || dealerHand.hasHiddenCard() ? null : dealerHand.getValue(),
@@ -74,11 +108,23 @@ export class GameRoom {
         isHost: game.isHost(player.getId()),
         isYou: player.getId() === viewerId,
         waiting: player.isWaitingForNextRound(),
+        inRound: game.isInRound(player.getId()),
+        balance: player.getWallet().getBalance(),
+        bet: game.getBet(player.getId()),
         cards: player.getHand().getCards().map(cardView),
-        total: player.getHand().size() === 0 ? null : player.getHand().getValue(),
+        total: handTotal(player.getHand()),
+        hands: player.getHands().map((hand) => ({
+          cards: hand.getCards().map(cardView),
+          total: handTotal(hand),
+          ...game.getHandInfo(hand),
+        })),
       })),
     };
   }
+}
+
+function handTotal(hand) {
+  return hand.size() === 0 ? null : hand.getValue();
 }
 
 function cardView(card) {

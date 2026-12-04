@@ -7,11 +7,13 @@ import {
   BlackjackGame, Card, Deck, GameState, Hand, HouseFactory, Player, Rank, Suit, Wallet,
 } from '../src/index.js';
 
+  // seats count as bettors, each wagering 10 chips so the host may deal
 function seatPlayers(game, count) {
   const players = [];
   for (let i = 0; i < count; i++) {
     const player = new Player({ id: `p${i}`, name: `Player ${i + 1}` });
     game.seatPlayer(player);
+    game.placeBet(player.getId(), 10);
     players.push(player);
   }
   return players;
@@ -65,6 +67,8 @@ test('only the 2 filled seats out of 5 receive cards', () => {
   const bob = new Player({ id: 'b', name: 'Bob' });
   game.seatPlayer(alice, 1);
   game.seatPlayer(bob, 3);
+  game.placeBet('a', 10);
+  game.placeBet('b', 10);
 
   game.dealInitialCards('a');
 
@@ -132,19 +136,19 @@ test('Player starts with 1,000 chips and an empty Hand', () => {
 
 // the real classes work with the dealer, betting and results code that already existed
 test('real Hand and Deck work with Dealer, Cashier and Referee', () => {
-  const factory = new HouseFactory();
-  const game = new BlackjackGame({ hostId: 'p0' });
-  const [player] = seatPlayers(game, 1);
-  const cashier = factory.createCashier();
-
-  assert.equal(cashier.placeBet(player.getWallet(), player.getHand(), 100), true);
+  const game = new BlackjackGame({ hostId: 'p0', cashier: new HouseFactory().createCashier() });
+  const player = new Player({ id: 'p0', name: 'Player 1' });
+  game.seatPlayer(player);
+  assert.deepEqual(game.placeBet('p0', 100), { ok: true });
+  assert.equal(player.getWallet().getBalance(), 900);
   game.dealInitialCards('p0');
+  while (game.getState() === GameState.PLAYER_TURNS) game.stand('p0');
 
-  game.getDealer().playTurn(game.getDeck());
+  assert.equal(game.getState(), GameState.ROUND_OVER);
   assert.equal(game.getDealer().getHand().hasHiddenCard(), false);
-  assert.ok(game.getDealer().getHand().getValue() >= 17);
+  assert.ok(game.getDealer().getHand().getValue() >= 17 || player.getHand().isBlackjack());
 
-  const [row] = cashier.payEveryone(game.getDealer().getHand());
+  const [row] = game.getResults();
   assert.ok(['WIN', 'LOSE', 'PUSH', 'BLACKJACK', 'BUST'].includes(row.result));
   assert.equal(player.getWallet().getBalance(), 900 + row.paid);
 });
