@@ -30,7 +30,7 @@ The room code shows above the table; share it so others can join (up to 5 player
 | --- | --- |
 | `src/cards` | `Card`, `Deck` (52 cards, shuffle, draw) and `Hand` (ace rule, bust, blackjack) |
 | `src/players` | `Player`: a seated person with a `Hand` and a chip `Wallet` |
-| `src/game` | `BlackjackGame` (seats, host, dealing) and `GameState` |
+| `src/game` | `BlackjackGame` (seats, host, wagers, deal, turns, dealer actions, payouts, next round), plus `GameState` and `PlayerAction` |
 | `src/rooms` | `RoomManager` (room codes, create, join, leave) and `GameRoom` (one table) |
 | `scripts` | `npm start` server: serves the site and the room API in `scripts/app.js` |
 | `src/dealer` | `Dealer` and the dealer's hit rules |
@@ -50,3 +50,15 @@ The room code shows above the table; share it so others can join (up to 5 player
   shows "This room is full", an unknown code shows "Room not found", and a blank name shows
   "Enter a name". Anyone who joins mid-round sits out until the next deal. If the host leaves,
   the next player becomes host; the room closes when the last player leaves.
+- **Bet, Double Down and Split:** players wager 10 to 500 chips before the deal, using a quick
+  chip or entering an amount, and may withdraw the wager before cards are dealt. Only bettors play,
+  and the host can deal after the first wager. On your turn, Hit, Stand, Double down (double your
+  wager with your first two cards, then draw one card) or Split a pair into two hands with matching
+  wagers, played in sequence. Unavailable actions appear greyed out.
+- **Dealer Plays, Round Results and Next Round:** when all hands finish, the dealer reveals the
+  hidden card and draws to at least 17 (unless all hands bust). Each hand displays Win, Blackjack
+  (pays 3:2), Push, Lose or Bust, along with the chip change; the status line totals your round.
+  The host selects Play next round to clear the cards and reopen betting.
+- **Keep My Chip Balance Between Rounds:** each player begins with 1,000 chips. Your balance
+  appears below the table and at every seat, persists across rounds and page refreshes, and appears
+  in End Game. Players below the minimum wager can watch from their seat.

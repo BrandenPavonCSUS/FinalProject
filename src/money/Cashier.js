@@ -64,6 +64,15 @@ export class Cashier {
     return true;
   }
 
+  // withdraw a wager before cards are dealt; return refunded chips, or 0 if absent
+  cancelBet(hand) {
+    const bet = this.#bets.findByHand(hand);
+    if (bet === undefined || hand.getCards().length > 0) return 0;
+    this.#bets.remove(bet);
+    bet.getWallet().add(bet.getAmount(), 'refund');
+    return bet.getAmount();
+  }
+
   hasBet(hand) {
     return this.#bets.findByHand(hand) !== undefined;
   }

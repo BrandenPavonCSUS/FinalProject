@@ -1,5 +1,6 @@
 // Blackjack Rooms - Room Codes, Creating and Joining (SCRUM-29)
 
+import { BlackjackGame } from '../game/BlackjackGame.js';
 import { Player } from '../players/Player.js';
 import { GameRoom } from './GameRoom.js';
 
@@ -23,10 +24,13 @@ export class RoomManager {
   #rooms = new Map();
   #random;
   #newId;
+  #deckFactory;
 
-  constructor({ random = Math.random, newId = defaultId } = {}) {
+  // pass deckFactory to each room game; tests use it to arrange the draw order
+  constructor({ random = Math.random, newId = defaultId, deckFactory } = {}) {
     this.#random = random;
     this.#newId = newId;
+    this.#deckFactory = deckFactory;
   }
 
   // trims spaces; returns { name } or { error }
@@ -46,7 +50,8 @@ export class RoomManager {
     const checked = RoomManager.checkName(name);
     if (checked.error) return { ok: false, error: checked.error };
     const player = new Player({ id: this.#newId(), name: checked.name });
-    const room = new GameRoom({ code: this.#uniqueCode(), host: player });
+    const game = new BlackjackGame({ hostId: player.getId(), deckFactory: this.#deckFactory });
+    const room = new GameRoom({ code: this.#uniqueCode(), host: player, game });
     this.#rooms.set(room.getRoomCode(), room);
     return { ok: true, room, player };
   }

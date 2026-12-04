@@ -184,6 +184,39 @@ button { font: inherit; cursor: pointer; }
 /* not the host, or cards already dealt: grey chip */
 .deal-button:disabled { cursor: not-allowed; filter: grayscale(1) brightness(.6) drop-shadow(4px 5px 0 rgba(0, 0, 0, .4)); }
 .table-status { margin: 0; color: #d7f2cb; }
+
+/* ---------- Wagers, player actions and outcomes ---------- */
+.bet-form[hidden], .action-bar[hidden], .table-button[hidden], .deal-button[hidden] { display: none; }
+.card.no-anim { animation: none; }
+.your-chips { margin: 3rem 0 1rem; color: #d7f2cb; letter-spacing: .04em; }
+.your-chips strong { color: #fff1ad; font-size: 1.2rem; }
+.chip-bet { margin-left: .6rem; }
+.bet-form { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .6rem; margin: 0 0 1rem; }
+.bet-form .lobby-label { margin: 0; }
+.bet-input { width: 9ch; padding: .5rem; }
+.chip-row { display: flex; gap: .4rem; }
+.bet-chip {
+  width: 3.2rem; height: 3.2rem; border-radius: 50%;
+  font: inherit; font-weight: 700; color: var(--ink);
+  background: var(--paper); border: 4px dashed #8b1e1e; box-shadow: 3px 3px 0 #1b100b; cursor: pointer;
+}
+.bet-chip:hover, .bet-chip:focus-visible { background: #fff1ad; outline: none; }
+.table-button {
+  padding: .6rem 1rem; font: inherit; font-weight: 700; color: var(--ink);
+  background: var(--gold); border: 4px solid #3a1f13; box-shadow: 4px 4px 0 #1b100b; cursor: pointer;
+}
+.table-button:hover:not(:disabled), .table-button:focus-visible { background: #fff1ad; }
+.table-button:disabled { cursor: not-allowed; filter: grayscale(1) brightness(.7); }
+.action-bar { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; margin: 0 0 1rem; }
+.table-message { margin: 0 0 1rem; color: #ffb4a8; font-weight: 700; }
+.seat.is-turn { box-shadow: 0 0 0 3px var(--gold), 0 0 18px rgba(246, 207, 104, .6); }
+.hand + .hand { margin-top: .6rem; padding-top: .6rem; border-top: 2px dashed rgba(215, 242, 203, .35); }
+.hand.is-active .hand-text { color: #fff1ad; font-weight: 700; }
+.hand-result { margin: .2rem 0 0; font-weight: 700; }
+.hand-result.is-win { color: var(--gold); }
+.hand-result.is-loss { color: #ffb4a8; }
+.hand-result.is-push { color: #d7f2cb; }
+.seat-chips { margin: .4rem 0 0; color: #d7f2cb; font-size: .85rem; }
 .table-status code { color: #fff1ad; }
 
 @media (max-width: 820px) {

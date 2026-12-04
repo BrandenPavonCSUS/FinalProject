@@ -4,10 +4,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  GameState, RoomError, RoomManager, ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH,
+  Card, GameState, RoomError, RoomManager, ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH, Suit,
 } from '../src/index.js';
 
 const CODE_PATTERN = new RegExp(`^[${ROOM_CODE_ALPHABET}]{${ROOM_CODE_LENGTH}}$`);
+
+  // use low cards to avoid a dealt blackjack ending the round immediately
+function lowDeck() {
+  const queue = ['2', '3', '4', '5', '6', '2', '3', '4', '5', '6', '2', '3'].map((r) => new Card(r, Suit.CLUBS));
+  return { draw: () => queue.shift() ?? null, cardsRemaining: () => queue.length };
+}
 
 // SCRUM-29 scenario: Player creates a room
 test('creating a room gives a 6-character code and seats the creator as host', () => {
@@ -22,7 +28,9 @@ test('creating a room gives a 6-character code and seats the creator as host', (
 
   const view = result.room.getStateFor(result.player.getId());
   assert.equal(view.you.isHost, true);
-  assert.equal(view.canDeal, true, 'the host can deal (SCRUM-6)');
+  assert.equal(view.canDeal, false, 'nobody has bet yet');
+  assert.equal(result.room.placeBet(result.player.getId(), 10).ok, true);
+  assert.equal(result.room.getStateFor(result.player.getId()).canDeal, true, 'the host can deal (SCRUM-6)');
 });
 
 // SCRUM-29 scenario: Player joins a room with a code
@@ -102,8 +110,9 @@ test('every open room gets a different code', () => {
 
 // SCRUM-29 conversation: joining mid-round sits out until the next round
 test('a player who joins during a round waits and gets no cards until the next deal', () => {
-  const rooms = new RoomManager();
+  const rooms = new RoomManager({ deckFactory: lowDeck });
   const { room, player: host } = rooms.createRoom('Sam');
+  room.placeBet(host.getId(), 10);
   room.startGame(host.getId());
   assert.equal(room.getGame().getState(), GameState.PLAYER_TURNS);
 
@@ -114,10 +123,11 @@ test('a player who joins during a round waits and gets no cards until the next d
 });
 
 test('a player who joins before the deal plays in the first round', () => {
-  const rooms = new RoomManager();
+  const rooms = new RoomManager({ deckFactory: lowDeck });
   const { room, player: host } = rooms.createRoom('Sam');
   const { player: jay } = rooms.joinRoom(room.getRoomCode(), 'Jay');
   assert.equal(jay.isWaitingForNextRound(), false);
+  room.placeBet(jay.getId(), 10);
   room.startGame(host.getId());
   assert.equal(jay.getHand().size(), 2);
 });
@@ -126,6 +136,7 @@ test('only the host can start the round', () => {
   const rooms = new RoomManager();
   const { room } = rooms.createRoom('Sam');
   const { player: jay } = rooms.joinRoom(room.getRoomCode(), 'Jay');
+  room.placeBet(jay.getId(), 10);
   assert.equal(room.startGame(jay.getId()), false);
   assert.equal(jay.getHand().size(), 0);
 });
@@ -145,8 +156,9 @@ test('leaving frees the seat, passes host on, and closes an empty room', () => {
 });
 
 test('the state sent to a player never reveals the dealer\'s face-down card', () => {
-  const rooms = new RoomManager();
+  const rooms = new RoomManager({ deckFactory: lowDeck });
   const { room, player: host } = rooms.createRoom('Sam');
+  room.placeBet(host.getId(), 10);
   room.startGame(host.getId());
   const view = room.getStateFor(host.getId());
   assert.deepEqual(view.dealer.cards[1], { faceUp: false });

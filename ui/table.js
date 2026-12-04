@@ -1,5 +1,6 @@
-// Blackjack UI - Game Table (SCRUM-6 dealing, SCRUM-29 rooms)
-// Shows the room this tab joined: the dealer, five seats, the room code and the Deal button.
+// Blackjack UI - Game Table (SCRUM-6 dealing, SCRUM-29 rooms, wagers and round outcomes)
+// Shows the joined room: dealer, five seats, your chips, wager form,
+// Draw / Stay / Double / Split on your turn, each hand's outcome and next round.
 // The server holds the game; this page asks it for the latest table about once a second,
 // so every player in the room sees the same seats and cards.
 
@@ -14,20 +15,39 @@ const els = {
   dealerText: document.querySelector('#dealer-text'),
   seats: document.querySelector('#seats'),
   deal: document.querySelector('[data-action="deal"]'),
+  nextRound: document.querySelector('[data-action="next-round"]'),
   status: document.querySelector('#table-status'),
+  message: document.querySelector('#table-message'),
   roomCode: document.querySelector('#room-code-label'),
   roomCount: document.querySelector('#room-count'),
+  balance: document.querySelector('#chip-balance'),
+  bet: document.querySelector('#chip-bet'),
+  betForm: document.querySelector('#bet-form'),
+  betAmount: document.querySelector('#bet-amount'),
+  unbet: document.querySelector('[data-action="unbet"]'),
+  actionBar: document.querySelector('#action-bar'),
   leave: document.querySelector('#table-screen [data-action="home"]'),
 };
 
+const RESULT_TEXT = {
+  WIN: 'Win',
+  BLACKJACK: 'Blackjack!',
+  PUSH: 'Push',
+  LOSE: 'Lose',
+  BUST: 'Bust',
+};
+
 let pollTimer = null;
-let lastViewJson = null; // last view drawn, so an unchanged poll doesn't redraw (and re-animate) the cards
+let lastView = null;
+let lastViewJson = null; // most recent rendered view; unchanged polls leave cards alone
+const shownCards = new Map(); // displayed card count by hand, so only new cards animate
 
 // one card sprite from ui/assets/cards.png; face-down cards show the blue back
-function cardElement(card) {
+function cardElement(card, animate) {
   const el = document.createElement('span');
   el.className = 'card';
   el.setAttribute('role', 'img');
+  if (!animate) el.classList.add('no-anim');
   if (card.faceUp) {
     el.style.setProperty('--col', card.column);
     el.style.setProperty('--row', card.row);
@@ -42,11 +62,29 @@ function cardElement(card) {
   return el;
 }
 
+// render one hand's cards; its key keeps previously shown cards still
+function cardElements(key, cards) {
+  let seen = shownCards.get(key) ?? 0;
+  if (cards.length < seen) seen = 0; // fewer cards means a fresh round began
+  shownCards.set(key, cards.length);
+  return cards.map((card, i) => cardElement(card, i >= seen));
+}
+
 // text line under a hand, such as "K♠ 7♦ · Total 17"; hidden totals show "?"
 function handText(cards, total, emptyText) {
   if (cards.length === 0) return emptyText;
   const text = cards.map((card) => (card.faceUp ? card.text : '??')).join(' ');
   return `${text} · Total ${total ?? '?'}`;
+}
+
+// examples: "Win +10", "Lose -10", "Push"
+function resultLine(hand) {
+  const net = hand.paid - hand.bet;
+  const p = document.createElement('p');
+  p.className = 'hand-result';
+  p.classList.add(net > 0 ? 'is-win' : net < 0 ? 'is-loss' : 'is-push');
+  p.textContent = net === 0 ? RESULT_TEXT[hand.result] : `${RESULT_TEXT[hand.result]} ${net > 0 ? '+' : '-'}${Math.abs(net)}`;
+  return p;
 }
 
 function badge(src, alt) {
@@ -57,7 +95,29 @@ function badge(src, alt) {
   return img;
 }
 
-function renderSeat(seat, index) {
+function renderHand(seat, index, hand, handIndex) {
+  const div = document.createElement('div');
+  div.className = 'hand';
+  div.classList.toggle('is-active', hand.active);
+
+  const cards = document.createElement('div');
+  cards.className = 'cards';
+  const label = seat.hands.length > 1 ? `${seat.name}'s hand ${handIndex + 1}` : `${seat.name}'s cards`;
+  cards.setAttribute('aria-label', label);
+  cards.append(...cardElements(`seat${index}-hand${handIndex}`, hand.cards));
+
+  const text = document.createElement('p');
+  text.className = 'hand-text';
+  if (seat.waiting) text.textContent = 'In next round';
+  else if (hand.cards.length === 0) text.textContent = seat.bet > 0 ? 'Bet placed' : 'No bet yet';
+  else text.textContent = handText(hand.cards, hand.total, '') + (hand.doubled ? ' · Doubled' : '');
+
+  div.append(cards, text);
+  if (hand.result) div.append(resultLine(hand));
+  return div;
+}
+
+function renderSeat(seat, index, view) {
   const li = document.createElement('li');
   li.className = 'seat';
   li.dataset.seat = index;
@@ -69,6 +129,7 @@ function renderSeat(seat, index) {
   }
 
   li.classList.toggle('is-you', seat.isYou);
+  li.classList.toggle('is-turn', view.turn?.seat === index);
 
   const header = document.createElement('div');
   header.className = 'seat-header';
@@ -79,43 +140,78 @@ function renderSeat(seat, index) {
   if (seat.isYou) header.append(badge('./assets/badge-you.png', 'You'));
   if (seat.isHost) header.append(badge('./assets/badge-host.png', 'Host'));
 
-  const cards = document.createElement('div');
-  cards.className = 'cards';
-  cards.setAttribute('aria-label', `${seat.name}'s cards`);
-  cards.append(...seat.cards.map(cardElement));
+  const chips = document.createElement('p');
+  chips.className = 'seat-chips';
+  chips.textContent = `Chips ${seat.balance}` + (seat.bet > 0 ? ` · Bet ${seat.bet}` : '');
 
-  const text = document.createElement('p');
-  text.className = 'hand-text';
-  text.textContent = seat.waiting
-    ? 'Joins next round'
-    : handText(seat.cards, seat.total, 'Waiting for the deal');
-
-  li.append(header, cards, text);
+  li.append(header, ...seat.hands.map((hand, i) => renderHand(seat, index, hand, i)), chips);
   return li;
 }
 
 function statusFor(view) {
-  const you = view.seats.find((seat) => seat?.isYou);
-  if (view.canDeal) return 'You are the host. Click Deal to start the round.';
-  if (you?.waiting) return 'A round is under way. You will be dealt in next round.';
-  if (view.dealer.cards.length > 0) return 'Cards are dealt.';
-  return `Waiting for ${view.hostName ?? 'the host'} to deal.`;
+  const { you } = view;
+  const host = view.hostName ?? 'the host';
+  if (view.state === 'WAITING_FOR_PLAYERS') {
+    if (you.canBet) return `Place your bet (${view.minBet}–${view.maxBet} chips).`;
+    if (you.bet === 0 && you.balance < view.minBet) return 'Not enough chips to bet. Watch from your seat.';
+    if (view.canDeal) return 'You are the host. Deal after everyone has bet.';
+    return `Bet placed. Waiting for ${host} to deal.`;
+  }
+  if (view.state === 'ROUND_OVER') {
+    const end = you.canNextRound ? 'Choose Play next round to continue.' : `Waiting for ${host} to open the next round.`;
+    const mine = view.seats[you.seat]?.hands.filter((hand) => hand.result) ?? [];
+    if (mine.length === 0) return `Round complete. ${end}`;
+    const net = mine.reduce((sum, hand) => sum + hand.paid - hand.bet, 0);
+    const summary = net > 0 ? `You gained ${net} chips.` : net < 0 ? `You lost ${-net} chips.` : 'You finished even.';
+    return `${summary} ${end}`;
+  }
+  const seat = view.seats[you.seat];
+  if (seat?.waiting) return 'Play is underway. You will receive cards next round.';
+  if (you.actions.hit) {
+    const which = seat.hands.length > 1 ? ` (hand ${view.turn.hand + 1} of ${seat.hands.length})` : '';
+    return `Your turn${which}: hit or stand.`;
+  }
+  const playing = view.turn ? view.seats[view.turn.seat]?.name : null;
+  if (!you.inRound) return `You skipped this round. ${playing ? `${playing} is taking a turn.` : ''}`.trim();
+  return playing ? `Waiting for ${playing}'s turn.` : 'The dealer is taking a turn.';
 }
 
 function render(view) {
   const json = JSON.stringify(view);
   if (json === lastViewJson) return; // nothing changed since the last poll: keep the cards as they are
   lastViewJson = json;
+  lastView = view;
 
   els.roomCode.textContent = view.code;
   const seated = view.seats.filter(Boolean).length;
   els.roomCount.textContent = `${seated} / ${view.maxPlayers} players`;
 
-  els.dealerCards.replaceChildren(...view.dealer.cards.map(cardElement));
+  els.dealerCards.replaceChildren(...cardElements('dealer', view.dealer.cards));
   els.dealerText.textContent = handText(view.dealer.cards, view.dealer.total, '');
-  els.seats.replaceChildren(...view.seats.map(renderSeat));
+  els.seats.replaceChildren(...view.seats.map((seat, i) => renderSeat(seat, i, view)));
+
+  const { you } = view;
+  els.balance.textContent = you.balance;
+  els.bet.textContent = you.bet > 0 ? `Bet ${you.bet}` : '';
+  els.betForm.hidden = !you.canBet;
+  els.betAmount.min = view.minBet;
+  els.betAmount.max = Math.min(view.maxBet, you.balance);
+  els.unbet.hidden = !(view.state === 'WAITING_FOR_PLAYERS' && you.bet > 0);
+
+  els.actionBar.hidden = !you.actions.hit;
+  for (const button of els.actionBar.querySelectorAll('[data-move]')) {
+    button.disabled = !you.actions[button.dataset.move];
+  }
+
+  els.deal.hidden = view.state === 'ROUND_OVER';
   els.deal.disabled = !view.canDeal;
+  els.nextRound.hidden = !you.canNextRound;
   els.status.textContent = statusFor(view);
+}
+
+function showMessage(text) {
+  els.message.textContent = text;
+  els.message.hidden = text === '';
 }
 
 // the room is gone (closed, or the server restarted): go back to the lobby
@@ -145,15 +241,52 @@ function stopPolling() {
   if (pollTimer !== null) window.clearInterval(pollTimer);
   pollTimer = null;
   lastViewJson = null;
+  lastView = null;
+  shownCards.clear();
+  showMessage('');
 }
 
-els.deal.addEventListener('click', async () => {
+// send a table request (wager, deal, action, ...) and render its response
+async function send(route, body = {}) {
   const session = getSession();
   if (!session) return;
+  const res = await api('POST', `/api/rooms/${encodeURIComponent(session.code)}/${route}`, { playerId: session.playerId, ...body });
+  if (res.ok) {
+    showMessage('');
+    render(res.data);
+  } else {
+    showMessage(res.data?.error ?? 'Request failed. Please retry.');
+    lastViewJson = null; // force a redraw to restore disabled buttons
+    refresh();
+  }
+}
+
+els.betForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  send('bet', { amount: Number(els.betAmount.value) });
+});
+
+for (const chip of els.betForm.querySelectorAll('[data-chip]')) {
+  chip.addEventListener('click', () => { els.betAmount.value = chip.dataset.chip; });
+}
+
+els.unbet.addEventListener('click', () => send('unbet'));
+
+for (const button of els.actionBar.querySelectorAll('[data-move]')) {
+  button.addEventListener('click', () => {
+    for (const b of els.actionBar.querySelectorAll('[data-move]')) b.disabled = true; // prevent repeated clicks
+    send('action', { action: button.dataset.move });
+  });
+}
+
+els.deal.addEventListener('click', () => {
   els.deal.disabled = true;
-  const res = await api('POST', `/api/rooms/${encodeURIComponent(session.code)}/deal`, { playerId: session.playerId });
-  if (res.ok) render(res.data);
-  else refresh();
+  send('deal');
+});
+
+els.nextRound.addEventListener('click', () => {
+  els.nextRound.hidden = true;
+  send('next');
 });
 
 // Back to title also leaves the room, freeing the seat for someone else
@@ -165,6 +298,19 @@ els.leave.addEventListener('click', () => {
     api('POST', `/api/rooms/${encodeURIComponent(session.code)}/leave`, { playerId: session.playerId });
   }
 });
+
+// End Game (SCRUM-53) displays your latest outcome, totals and chip balance
+window.tableSummary = () => {
+  if (!lastView?.you) return null;
+  const seat = lastView.seats[lastView.you.seat];
+  const hand = seat?.hands.find((h) => h.result) ?? seat?.hands[0];
+  return {
+    result: hand?.result ?? null,
+    playerTotal: hand?.total ?? 0,
+    dealerTotal: lastView.dealer.total ?? 0,
+    balance: lastView.you.balance,
+  };
+};
 
 window.addEventListener(ROOM_JOINED, startPolling);
 

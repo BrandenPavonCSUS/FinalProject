@@ -34,6 +34,14 @@ export class TableBets {
     this.#bets[index] = newBet;
   }
 
+  // remove a wager from the table; return false if it is absent
+  remove(bet) {
+    const index = this.#bets.indexOf(bet);
+    if (index === -1) return false;
+    this.#bets.splice(index, 1);
+    return true;
+  }
+
   clear() {
     this.#bets = [];
   }
