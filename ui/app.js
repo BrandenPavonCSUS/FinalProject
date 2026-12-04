@@ -139,5 +139,10 @@ document.querySelectorAll('[data-action="rules"]').forEach((button) => button.ad
 document.querySelectorAll('[data-action="home"]').forEach((button) => button.addEventListener('click', () => showScreen('title')));
 document.querySelectorAll('[data-rule]').forEach((button) => button.addEventListener('click', () => renderRule(button.dataset.rule)));
 document.querySelectorAll('[data-action="replay"]').forEach((button) => button.addEventListener('click', playAgain));
-document.querySelectorAll('[data-action="endgame"]').forEach((button) => button.addEventListener('click', () => endGame('WIN', 21, 18, 1150)));
+// End Game reads the latest table result and chip total (table.js); sample values are the fallback
+document.querySelectorAll('[data-action="endgame"]').forEach((button) => button.addEventListener('click', () => {
+  const summary = window.tableSummary?.();
+  if (summary) endGame(summary.result, summary.playerTotal, summary.dealerTotal, summary.balance);
+  else endGame('WIN', 21, 18, 1150);
+}));
 renderRule('basics');
