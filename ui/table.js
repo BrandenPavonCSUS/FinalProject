@@ -21,6 +21,7 @@ const els = {
 };
 
 let pollTimer = null;
+let lastViewJson = null; // last view drawn, so an unchanged poll doesn't redraw (and re-animate) the cards
 
 // one card sprite from ui/assets/cards.png; face-down cards show the blue back
 function cardElement(card) {
@@ -102,6 +103,10 @@ function statusFor(view) {
 }
 
 function render(view) {
+  const json = JSON.stringify(view);
+  if (json === lastViewJson) return; // nothing changed since the last poll: keep the cards as they are
+  lastViewJson = json;
+
   els.roomCode.textContent = view.code;
   const seated = view.seats.filter(Boolean).length;
   els.roomCount.textContent = `${seated} / ${view.maxPlayers} players`;
@@ -139,6 +144,7 @@ function startPolling() {
 function stopPolling() {
   if (pollTimer !== null) window.clearInterval(pollTimer);
   pollTimer = null;
+  lastViewJson = null;
 }
 
 els.deal.addEventListener('click', async () => {
