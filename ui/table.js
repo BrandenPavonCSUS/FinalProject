@@ -253,7 +253,9 @@ function render(view) {
   els.betAmount.max = Math.min(view.maxBet, you.balance);
   els.unbet.hidden = !(view.state === 'WAITING_FOR_PLAYERS' && you.bet > 0);
 
-  els.actionBar.hidden = !you.actions.hit;
+  // SCRUM-30: during a round the buttons stay on screen for everyone in it,
+  // disabled (not hidden) when it is not their turn
+  els.actionBar.hidden = !(you.inRound && view.state === 'PLAYER_TURNS');
   for (const button of els.actionBar.querySelectorAll('[data-move]')) {
     button.disabled = !you.actions[button.dataset.move];
   }
@@ -336,6 +338,19 @@ for (const button of els.actionBar.querySelectorAll('[data-move]')) {
     send('action', { action: button.dataset.move });
   });
 }
+
+// SCRUM-30: keyboard shortcuts H (Hit) and S (Stand), on your turn only
+const SHORTCUTS = { h: 'hit', s: 'stand' };
+document.addEventListener('keydown', (event) => {
+  if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
+  if (event.target.closest?.('input, textarea, select, [contenteditable]')) return; // typing a name, code or bet
+  const move = SHORTCUTS[event.key?.toLowerCase()];
+  if (!move || els.actionBar.hidden) return;
+  const button = els.actionBar.querySelector(`[data-move="${move}"]`);
+  if (!button || button.disabled) return;
+  event.preventDefault();
+  button.click(); // same path as clicking, so it also locks against repeats
+});
 
 els.deal.addEventListener('click', () => {
   els.deal.disabled = true;
