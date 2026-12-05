@@ -2,6 +2,7 @@
 
 import { BlackjackGame } from '../game/BlackjackGame.js';
 import { Player } from '../players/Player.js';
+import { GameState } from '../game/GameState.js';
 
 // a room wraps one BlackjackGame; whoever creates it is the host
 export class GameRoom {
@@ -33,11 +34,12 @@ export class GameRoom {
   // seat a player in the next empty seat; returns false when the room is full
   // someone who arrives during a round waits for the next deal
   join(player) {
-    if (this.isFull()) return false;
-    if (this.#game.seatPlayer(player) === -1) return false;
-    player.setWaitingForNextRound(this.#game.isRoundInProgress());
-    return true;
-  }
+  if (this.#game.getState() === GameState.GAME_OVER) return false;
+  if (this.isFull()) return false;
+  if (this.#game.seatPlayer(player) === -1) return false;
+  player.setWaitingForNextRound(this.#game.isRoundInProgress());
+  return true;
+}
 
   // free the seat; if the host leaves, the next seated player becomes host
   leave(playerId) {
@@ -71,6 +73,13 @@ export class GameRoom {
   nextRound(playerId) {
     return this.#game.startNextRound(playerId);
   }
+  endGame(playerId) {
+  return this.#game.endGame(playerId);
+  }
+
+  playAgain(playerId) {
+  return this.#game.playAgain(playerId);
+  }
 
   // everything one player's screen needs, as plain data; hidden cards are never sent
   getStateFor(viewerId) {
@@ -98,6 +107,9 @@ export class GameRoom {
         canNextRound: game.canStartNextRound(viewerId),
       } : null,
       canDeal: game.canDeal(viewerId),
+      canEndGame: game.canEndGame(viewerId),
+      canPlayAgain: game.canPlayAgain(viewerId),
+      finalStandings: game.getFinalStandings(),
       turn: turn ? { seat: game.getPlayer(turn.playerId).getSeatNumber(), hand: turn.handIndex } : null,
       dealer: {
         cards: dealerHand.getCards().map(cardView),

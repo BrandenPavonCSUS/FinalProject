@@ -47,6 +47,10 @@ export class Player extends Participant {
 
   getWallet() { return this.#wallet; }
 
+  isBot() { return false; }
+  // SCRUM-66: BotPlayer (SCRUM-51) must override isBot()
+  // to return true so automatic endgame detection excludes bots.
+
   // 0-based seat index, or null when not seated; BlackjackGame sets this
   getSeatNumber() { return this.#seatNumber; }
 

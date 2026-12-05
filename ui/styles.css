@@ -381,3 +381,54 @@ button { font: inherit; cursor: pointer; }
 .mode-button:hover, .mode-button:focus-visible { transform: translateY(-6px) scale(1.04); filter: drop-shadow(5px 10px 0 rgba(0, 0, 0, .4)) brightness(1.06); }
 .mode-button:active { transform: translateY(2px); filter: drop-shadow(2px 2px 0 rgba(0, 0, 0, .4)); }
 .mode-button:focus-visible { outline: 3px solid var(--gold); outline-offset: 6px; }
+
+
+/* Final Standings (SCRUM-53) */
+
+.final-standings {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 24px auto;
+  width: 100%;
+  max-width: 500px;
+}
+
+.standing-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.25);
+  border: 2px solid var(--paper);
+  text-align: left;
+}
+
+.standing-rank {
+  color: var(--gold);
+  font-size: 1.4rem;
+  font-weight: bold;
+}
+
+.standing-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: bold;
+}
+
+.standing-balance {
+  color: var(--gold);
+  font-size: 1.2rem;
+  font-weight: bold;
+}
+
+.standing-winner {
+  border-color: var(--gold);
+  background: rgba(246, 207, 104, 0.15);
+}
+
+.standing-row .winner-banner {
+  margin: 8px 0 0;
+}
+

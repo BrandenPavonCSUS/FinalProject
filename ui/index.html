@@ -180,7 +180,8 @@
             <button class="sprite-button end-game-button"
                 type="button"
                 data-action="endgame"
-                aria-label="End Game">
+                aria-label="End Game"
+                disabled>
             </button>
 
             <button class="back-button" type="button" data-action="home">Back to title</button>
@@ -190,7 +191,7 @@
         </div>
       </section>
 
-      <!-- Endgame Screen -->
+<!-- Endgame Screen -->
 <section id="endgame-screen"
          class="screen table-screen is-hidden"
          aria-labelledby="endgame-heading">
@@ -199,35 +200,23 @@
 
     <h2 id="endgame-heading">Game Over</h2>
 
-    <div id="winner-banner"
-         class="winner-banner"
-         role="img"
-         aria-label="Winner"
-         hidden>
-    </div>
+    <h3>Final Standings</h3>
 
-    <h3 id="game-result"></h3>
-
-    <div class="endgame-stats">
-      <p>Player Total: <span id="final-player">0</span></p>
-
-      <p>Dealer Total: <span id="final-dealer">0</span></p>
-
-      <p>Chip Balance: <span id="final-balance">0</span></p>
-    </div>
+    <div id="final-standings" class="final-standings"></div>
 
     <div class="endgame-buttons">
 
       <button class="sprite-button play-again-button"
               type="button"
               data-action="replay"
-              aria-label="Play Again">
+              aria-label="Play Again"
+              disabled>
       </button>
 
       <button class="sprite-button home-sprite-button"
               type="button"
-              data-action="home"
-              aria-label="Home">
+              data-action="return-home"
+              aria-label="Return Home">
       </button>
 
     </div>

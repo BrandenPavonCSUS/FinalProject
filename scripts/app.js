@@ -100,6 +100,24 @@ async function handleApi(req, res, url, rooms) {
     if (!room.nextRound(playerId)) return sendJson(res, 403, { error: 'Only the host can start the next round, after the results.' });
     return sendJson(res, 200, room.getStateFor(playerId));
   }
+  if (req.method === 'POST' && action === 'endgame') {
+  const { playerId } = await readJson(req);
+  if (!room.endGame(playerId)) {
+    return sendJson(res, 403, {
+      error: 'Only the host can end a game after a completed round.',
+    });
+  }
+  return sendJson(res, 200, room.getStateFor(playerId));
+}
+  if (req.method === 'POST' && action === 'replay') {
+  const { playerId } = await readJson(req);
+  if (!room.playAgain(playerId)) {
+    return sendJson(res, 403, {
+      error: 'Only the host can restart a completed game.',
+    });
+  }
+  return sendJson(res, 200, room.getStateFor(playerId));
+}
   if (req.method === 'POST' && action === 'leave') {
     const { playerId } = await readJson(req);
     rooms.leaveRoom(code, playerId);

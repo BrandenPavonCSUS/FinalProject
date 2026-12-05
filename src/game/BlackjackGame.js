@@ -3,7 +3,7 @@
 import { Deck } from '../cards/Deck.js';
 import { Hand } from '../cards/Hand.js';
 import { HouseFactory } from '../HouseFactory.js';
-import { Player } from '../players/Player.js';
+import { Player, STARTING_CHIPS } from '../players/Player.js';
 import { GameState, PlayerAction } from './GameState.js';
 
 export const MAX_SEATS = 5;
@@ -23,6 +23,10 @@ export class BlackjackGame {
   #state = GameState.WAITING_FOR_PLAYERS;
   #round = []; // one record for each hand, ordered by play: { player, hand, done, doubled, result, bet, paid }
   #turn = -1;  // #round position of the active hand
+
+  //end game fields
+  #roundsCompleted = 0;
+  #finalStandings = [];
 
   // deckFactory builds a fresh shuffled deck for every deal; tests pass a stacked deck
   constructor({
@@ -72,6 +76,21 @@ export class BlackjackGame {
 
   // seated players in seat order, which is also the dealing order
   getPlayers() { return this.#seats.filter((player) => player !== null); }
+
+  getStandings() {
+  const standings = this.getPlayers()
+    .map((player) => ({
+      name: player.getName(),
+      balance: player.getWallet().getBalance(),
+    }))
+    .sort((a, b) => b.balance - a.balance);
+
+  return standings.map((player, index) => ({
+    ...player,
+    rank: index + 1,
+    isWinner: player.balance > 0 && player.balance === standings[0].balance,
+  }));
+}
 
   getPlayer(playerId) {
     return this.getPlayers().find((player) => player.getId() === playerId) ?? null;
@@ -309,6 +328,68 @@ export class BlackjackGame {
     return true;
   }
 
+  // ---- endgame ----
+
+canEndGame(playerId) {
+  return this.isHost(playerId)
+    && this.getPlayer(playerId) !== null
+    && this.#roundsCompleted > 0
+    && this.#state === GameState.ROUND_OVER;
+}
+
+endGame(playerId) {
+  if (!this.canEndGame(playerId)) return false;
+
+  this.#finishGame();
+  return true;
+}
+
+#finishGame() {
+  this.#finalStandings = this.getStandings();
+  this.#state = GameState.GAME_OVER;
+}
+
+getFinalStandings() {
+  return this.#finalStandings.map((player) => ({ ...player }));
+}
+
+canPlayAgain(playerId) {
+  return this.isHost(playerId)
+    && this.getPlayer(playerId) !== null
+    && this.#state === GameState.GAME_OVER;
+}
+
+playAgain(playerId) {
+  if (!this.canPlayAgain(playerId)) return false;
+
+  for (const player of this.getPlayers()) {
+    const wallet = player.getWallet();
+    const balance = wallet.getBalance();
+
+    if (balance < STARTING_CHIPS) {
+      wallet.add(STARTING_CHIPS - balance, 'restart');
+    } else if (balance > STARTING_CHIPS) {
+      wallet.remove(balance - STARTING_CHIPS, 'restart');
+    }
+
+    player.resetHand();
+    player.setWaitingForNextRound(false);
+  }
+
+  this.#dealer.resetHand();
+
+  this.#deck = null;
+  this.#round = [];
+  this.#turn = -1;
+
+  this.#roundsCompleted = 0;
+  this.#finalStandings = [];
+
+  this.#state = GameState.WAITING_FOR_PLAYERS;
+
+  return true;
+}
+
   // ---- internal helpers ----
 
   // active hand, optionally only when it belongs to playerId
@@ -339,8 +420,20 @@ export class BlackjackGame {
       const entry = this.#round.find((e) => e.hand === row.hand);
       if (entry) Object.assign(entry, { result: row.result, bet: row.bet, paid: row.paid });
     }
+    this.#roundsCompleted++;
     this.#state = GameState.ROUND_OVER;
+
+    // SCRUM-66: End the game if no human can afford another round.
+    const humanPlayers = this.getPlayers().filter((player) => !player.isBot());
+
+    if (humanPlayers.length > 0 &&
+      humanPlayers.every((player) => !player.getWallet().canAfford(this.#cashier.getMinBet()))) {
+    this.#finishGame();
+    }
   }
+
+ // SCRUM-51: BotPlayer must override isBot() to return true.
+// SCRUM-66: Only human balances determine automatic game over.
 
   // replace an empty deck with a shuffled one so a round can finish
   #draw() {

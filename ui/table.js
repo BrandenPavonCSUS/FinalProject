@@ -16,6 +16,10 @@ const els = {
   seats: document.querySelector('#seats'),
   deal: document.querySelector('[data-action="deal"]'),
   nextRound: document.querySelector('[data-action="next-round"]'),
+  endGame: document.querySelector('[data-action="endgame"]'),
+  replay: document.querySelector('[data-action="replay"]'),
+  returnHome: document.querySelector('[data-action="return-home"]'),
+  standings: document.querySelector('#final-standings'),
   status: document.querySelector('#table-status'),
   message: document.querySelector('#table-message'),
   roomCode: document.querySelector('#room-code-label'),
@@ -176,11 +180,62 @@ function statusFor(view) {
   return playing ? `Waiting for ${playing}'s turn.` : 'The dealer is taking a turn.';
 }
 
+function renderFinalStandings(view) {
+  els.standings.replaceChildren();
+
+  for (const player of view.finalStandings) {
+    const row = document.createElement('div');
+    row.className = 'standing-row';
+
+    row.classList.toggle('standing-winner', player.isWinner);
+
+    const rank = document.createElement('span');
+    rank.className = 'standing-rank';
+    rank.textContent = `${player.rank}.`;
+
+    const name = document.createElement('div');
+    name.className = 'standing-name';
+    name.textContent = player.name;
+
+    const balance = document.createElement('span');
+    balance.className = 'standing-balance';
+    balance.textContent = player.balance.toLocaleString();
+
+    if (player.isWinner) {
+      const winner = document.createElement('div');
+      winner.className = 'winner-banner';
+      winner.setAttribute('role', 'img');
+      winner.setAttribute('aria-label', 'Winner');
+
+      name.append(winner);
+    }
+
+    row.append(rank, name, balance);
+    els.standings.append(row);
+  }
+
+  els.replay.disabled = !view.canPlayAgain;
+}
+
+
 function render(view) {
   const json = JSON.stringify(view);
   if (json === lastViewJson) return; // nothing changed since the last poll: keep the cards as they are
+  const previousState = lastView?.state;
   lastViewJson = json;
   lastView = view;
+  els.endGame.disabled = !view.canEndGame;
+
+  if (view.state === 'GAME_OVER') {
+    renderFinalStandings(view);
+    if (previousState !== 'GAME_OVER') {
+      window.showScreen?.('endgame');
+    }
+    return;
+  }
+  if (previousState === 'GAME_OVER') {
+    window.showScreen?.('table');
+  }
 
   els.roomCode.textContent = view.code;
   const seated = view.seats.filter(Boolean).length;
@@ -226,7 +281,8 @@ async function refresh() {
   const session = getSession();
   if (!session) return;
   const res = await api('GET', `/api/rooms/${encodeURIComponent(session.code)}?playerId=${encodeURIComponent(session.playerId)}`);
-  if (getSession()?.code !== session.code) return; // left while the request was out
+  if (getSession()?.code !== session.code ||
+    getSession()?.playerId !== session.playerId) return;
   if (res.status === 404 || (res.ok && !res.data.you)) return roomClosed();
   if (res.ok) render(res.data);
 }
@@ -251,6 +307,8 @@ async function send(route, body = {}) {
   const session = getSession();
   if (!session) return;
   const res = await api('POST', `/api/rooms/${encodeURIComponent(session.code)}/${route}`, { playerId: session.playerId, ...body });
+  if (getSession()?.code !== session.code ||
+    getSession()?.playerId !== session.playerId) return;
   if (res.ok) {
     showMessage('');
     render(res.data);
@@ -289,28 +347,30 @@ els.nextRound.addEventListener('click', () => {
   send('next');
 });
 
+els.endGame.addEventListener('click', () => send('endgame'));
+els.replay.addEventListener('click', () => send('replay'));
+
 // Back to title also leaves the room, freeing the seat for someone else
-els.leave.addEventListener('click', () => {
+function leaveRoom() {
   const session = getSession();
+
   stopPolling();
   clearSession();
-  if (session) {
-    api('POST', `/api/rooms/${encodeURIComponent(session.code)}/leave`, { playerId: session.playerId });
-  }
-});
 
-// End Game (SCRUM-53) displays your latest outcome, totals and chip balance
-window.tableSummary = () => {
-  if (!lastView?.you) return null;
-  const seat = lastView.seats[lastView.you.seat];
-  const hand = seat?.hands.find((h) => h.result) ?? seat?.hands[0];
-  return {
-    result: hand?.result ?? null,
-    playerTotal: hand?.total ?? 0,
-    dealerTotal: lastView.dealer.total ?? 0,
-    balance: lastView.you.balance,
-  };
-};
+  if (session) {
+    api('POST',
+      `/api/rooms/${encodeURIComponent(session.code)}/leave`,
+      { playerId: session.playerId }
+    );
+  }
+}
+
+els.leave.addEventListener('click', leaveRoom);
+
+els.returnHome.addEventListener('click', () => {
+  leaveRoom();
+  window.showScreen?.('title');
+});
 
 window.addEventListener(ROOM_JOINED, startPolling);
 
