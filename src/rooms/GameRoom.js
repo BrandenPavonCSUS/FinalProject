@@ -12,6 +12,8 @@ export class GameRoom {
   #botTimer = null;
   #schedule;
   #cancel;
+  #botObservers = new Set();
+  #disposed = false;
 
   constructor({
     code, host, game = new BlackjackGame({ hostId: host?.getId?.() }),
@@ -33,26 +35,42 @@ export class GameRoom {
   dispose() {
     if (this.#botTimer !== null) this.#cancel(this.#botTimer);
     this.#botTimer = null;
+    this.#disposed = true;
+    for (const observer of this.#botObservers) observer.onClose();
+    this.#botObservers.clear();
+  }
+
+  // The solo event stream receives bot moves immediately, without a polling delay.
+  subscribeBotMoves(observer) {
+    this.#botObservers.add(observer);
+    return () => this.#botObservers.delete(observer);
   }
 
   #betBots() {
+    if (this.#disposed || this.#game.getState() !== GameState.WAITING_FOR_PLAYERS) return;
+    const cashier = this.#game.getCashier();
+    const minimum = cashier.getMinBet();
     for (const bot of this.getPlayers().filter(player => player.isBot())) {
-      if (this.#game.canBet(bot.getId())) {
-        this.#game.placeBet(bot.getId(), this.#game.getCashier().getMinBet());
-      }
+      if (bot.isWaitingForNextRound() || cashier.hasBet(bot.getHand())) continue;
+      // Practice opponents must be able to play every round, even after losing all chips.
+      // Only solo bots receive this shortfall; human wallets keep the usual rules.
+      const shortfall = minimum - bot.getWallet().getBalance();
+      if (this.#solo && shortfall > 0) bot.getWallet().add(shortfall, 'solo bot minimum bet');
+      if (this.#game.canBet(bot.getId())) this.#game.placeBet(bot.getId(), minimum);
     }
   }
 
   #scheduleBot() {
-    if (this.#botTimer !== null) return;
+    if (this.#disposed || this.#botTimer !== null) return;
     const turn = this.#game.getTurn();
     const bot = turn && this.#game.getPlayer(turn.playerId);
     if (!bot?.isBot()) return;
     this.#botTimer = this.#schedule(() => {
       this.#botTimer = null;
       const current = this.#game.getTurn();
-      if (current?.playerId !== turn.playerId || current.handIndex !== turn.handIndex) return;
+      if (this.#disposed || current?.playerId !== turn.playerId || current.handIndex !== turn.handIndex) return;
       this.#game.act(bot.getId(), bot.decide(bot.getHands()[turn.handIndex]));
+      for (const observer of this.#botObservers) observer.onMove();
       this.#scheduleBot(); // another hit waits a full second too
     }, 1000);
     this.#botTimer?.unref?.();

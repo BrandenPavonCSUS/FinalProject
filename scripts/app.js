@@ -10,6 +10,7 @@
 //   POST /api/rooms/CODE/deal          { playerId }  host deals after a wager is placed (SCRUM-6)
 //   POST /api/rooms/CODE/action        { playerId, action }  choose hit | stand | double | split on your turn
 //   POST /api/rooms/CODE/next          { playerId }  host opens the next round after results
+//   GET  /api/rooms/CODE/events       ?playerId=ID  live solo bot moves (SSE)
 //   POST /api/rooms/CODE/leave         { playerId }  leave the table
 // bet, unbet, deal, action and next return the same view as GET
 
@@ -72,6 +73,13 @@ async function handleApi(req, res, url, rooms) {
   const room = rooms.getRoom(code);
   if (!room) return sendJson(res, 404, { error: RoomError.ROOM_NOT_FOUND });
 
+  if (req.method === 'GET' && action === 'events') {
+    const playerId = url.searchParams.get('playerId');
+    if (!room.isSolo() || !room.getPlayers().some(player => player.getId() === playerId && !player.isBot())) {
+      return sendJson(res, 403, { error: 'Only a solo player can subscribe to this table.' });
+    }
+    return streamSoloMoves(req, res, room, playerId);
+  }
   if (req.method === 'GET' && !action) {
     return sendJson(res, 200, room.getStateFor(url.searchParams.get('playerId')));
   }
@@ -126,6 +134,32 @@ async function handleApi(req, res, url, rooms) {
     return res.end();
   }
   return sendJson(res, 405, { error: 'Method not allowed' });
+}
+
+// Regular multiplayer requests continue using their existing polling API.
+function streamSoloMoves(req, res, room, playerId) {
+  res.writeHead(200, {
+    'Content-Type': 'text/event-stream',
+    'Cache-Control': 'no-cache, no-transform',
+    'Connection': 'keep-alive',
+    'X-Accel-Buffering': 'no',
+  });
+  const sendView = () => {
+    if (!res.destroyed) res.write(`data: ${JSON.stringify(room.getStateFor(playerId))}\n\n`);
+  };
+  const unsubscribe = room.subscribeBotMoves({
+    onMove: sendView,
+    onClose: () => {
+      res.end('event: room-closed\ndata: {}\n\n');
+    },
+  });
+  // Keep idle connections alive while the human chooses a wager or action.
+  const heartbeat = setInterval(() => res.write(': keep-alive\n\n'), 15000);
+  heartbeat.unref();
+  const cleanup = () => { clearInterval(heartbeat); unsubscribe(); };
+  req.on('close', cleanup);
+  res.on('close', cleanup);
+  sendView(); // includes a move made just before the browser connected or reconnected
 }
 
 function sendResult(res, result) {

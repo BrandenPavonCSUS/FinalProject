@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  BlackjackGame, BotPlayer, Card, GameRoom, GameState, Hand, Player,
+  BlackjackGame, BotPlayer, Card, GameRoom, GameState, Hand, HouseFactory, Player,
   RoomManager, StandOn17Strategy, Suit, Wallet,
 } from '../src/index.js';
 
@@ -155,11 +155,93 @@ test('human bankruptcy ends a game even when its real bot has chips', () => {
   assert.ok(bot.getWallet().getBalance() > 0);
 });
 
-test('a bot below the minimum sits out without overdrawing its wallet', () => {
-  const { room, bot, time } = table(['10', '10', '8', '7'], 1000, 0);
-  assert.equal(room.getStateFor('human').seats[1].bet, 0);
+for (const startingChips of [0, 5, 10]) {
+  test(`solo bot with ${startingChips} chips keeps betting the minimum after repeated losses`, () => {
+    // Each round: human 20 wins, bot 17 loses against dealer 18.
+    const ranks = ['10', '10', '10', '10', '7', '8'];
+    const { room, host, bot, time } = table([...ranks, ...ranks, ...ranks], 10, startingChips);
+    for (let round = 0; round < 3; round++) {
+      if (round > 0) {
+        assert.equal(room.nextRound('human'), true);
+        assert.equal(room.placeBet('human', 10).ok, true);
+      }
+      assert.equal(room.getStateFor('human').seats[1].bet, 10);
+      assert.equal(bot.getWallet().getBalance(), 0);
+      room.prepareBots();
+      assert.equal(bot.getWallet().getBalance(), 0, 'no top-up for an already placed bet');
+      assert.equal(room.startGame('human'), true);
+      room.prepareBots();
+      assert.equal(bot.getWallet().getBalance(), 0, 'no top-up while a round is in progress');
+      assert.equal(room.act('human', 'stand'), true);
+      time.tick(1000);
+      assert.equal(room.getStateFor('human').seats[1].hands[0].result, 'LOSE');
+      assert.equal(bot.getWallet().getBalance(), 0);
+      assert.equal(host.getWallet().getBalance(), 20 + round * 10, 'only normal payouts change human chips');
+    }
+  });
+}
+
+test('bot events report each timed move and unsubscribe when the viewer disconnects', () => {
+  const { room, time } = table(['10', '7', '10', '8', '7', '7', '3']);
+  const totals = [];
+  let closed = 0;
+  const unsubscribe = room.subscribeBotMoves({
+    onMove: () => totals.push(room.getStateFor('human').seats[1].total),
+    onClose: () => { closed++; },
+  });
   room.startGame('human');
   room.act('human', 'stand');
-  assert.equal(bot.getWallet().getBalance(), 0);
+  time.tick(999);
+  assert.deepEqual(totals, []);
+  time.tick(1);
+  assert.deepEqual(totals, [17]);
+  unsubscribe();
+  time.tick(1000);
+  assert.deepEqual(totals, [17], 'unsubscribed screens receive no further updates');
+  room.dispose();
+  assert.equal(closed, 0);
+});
+
+test('disposing the room closes its live views and prevents future bot work', () => {
+  const { room, time } = table(['10', '7', '10', '8', '7', '7', '3']);
+  let moves = 0;
+  let closed = 0;
+  room.subscribeBotMoves({ onMove: () => { moves++; }, onClose: () => { closed++; } });
+  room.startGame('human');
+  room.act('human', 'stand');
+  room.dispose();
+  room.prepareBots();
+  time.tick(1000);
+  assert.equal(moves, 0);
+  assert.equal(closed, 1);
   assert.equal(time.count(), 0);
+});
+
+
+test('solo bot funds only the shortfall for a table with a different minimum', () => {
+  const host = new Player({ id: 'human', name: 'Sam', wallet: new Wallet(5) });
+  const bot = new BotPlayer({ id: 'bot', wallet: new Wallet(7) });
+  const game = new BlackjackGame({
+    hostId: host.getId(), cashier: new HouseFactory().createCashier({ minBet: 25 }),
+  });
+  const room = new GameRoom({ code: 'SOLO25', host, game, solo: true });
+  game.seatPlayer(bot);
+  room.prepareBots();
+  assert.equal(game.getBet('bot'), 25, 'uses this table minimum, not a fixed ten chips');
+  assert.equal(bot.getWallet().getBalance(), 0, 'adds exactly the missing eighteen chips');
+  assert.equal(host.getWallet().getBalance(), 5, 'human chips are not replenished');
+  assert.equal(room.placeBet('human', 25).ok, false, 'human still cannot spend beyond balance');
+  room.prepareBots();
+  assert.equal(game.getBet('bot'), 25);
+  assert.equal(bot.getWallet().getBalance(), 0, 'repeated preparation does not add funds');
+});
+
+test('bot practice funding is restricted to solo rooms', () => {
+  const host = new Player({ id: 'human', name: 'Sam' });
+  const bot = new BotPlayer({ id: 'bot', wallet: new Wallet(5) });
+  const room = new GameRoom({ code: 'MULTI2', host });
+  room.getGame().seatPlayer(bot);
+  room.prepareBots();
+  assert.equal(bot.getWallet().getBalance(), 5);
+  assert.equal(room.getGame().getBet('bot'), 0);
 });
