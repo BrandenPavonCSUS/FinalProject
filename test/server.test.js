@@ -177,3 +177,70 @@ test('solo API creates a private table, runs a bot without browser actions, and 
   await call('POST', `${route}/leave`, { playerId: host.playerId });
   assert.equal((await call('GET', route)).status, 404);
 });
+
+// Read actual SSE frames so delivery is checked independently of GET polling.
+async function openEvents(path, t) {
+  const controller = new AbortController();
+  const response = await fetch(base + path, { signal: controller.signal });
+  t.after(() => controller.abort());
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('content-type'), /^text\/event-stream/);
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  return async () => {
+    while (true) {
+      const end = buffer.indexOf('\n\n');
+      if (end >= 0) {
+        const frame = buffer.slice(0, end);
+        buffer = buffer.slice(end + 2);
+        const data = frame.split('\n').find(line => line.startsWith('data: '));
+        if (!data) continue;
+        const type = frame.split('\n').find(line => line.startsWith('event: '))?.slice(7) ?? 'message';
+        return { type, data: JSON.parse(data.slice(6)) };
+      }
+      const { value, done } = await reader.read();
+      if (done) return null;
+      buffer += decoder.decode(value, { stream: true });
+    }
+  };
+}
+
+test('solo stream delivers each one-second bot move and result without polling', { timeout: 6000 }, async t => {
+  const { data: host } = await call('POST', '/api/rooms', { name: 'Sam', solo: true });
+  const route = `/api/rooms/${host.code}`;
+  t.after(() => call('POST', `${route}/leave`, { playerId: host.playerId }));
+  const next = await openEvents(`${route}/events?playerId=${host.playerId}`, t);
+  const initial = await next();
+  assert.equal(initial.data.solo, true);
+  await call('POST', `${route}/bet`, { playerId: host.playerId, amount: 10 });
+  // Human 18, bot 14 then hits to 17, dealer 17.
+  nextRanks = ['10', '7', '10', '8', '7', '7', '3'];
+  await call('POST', `${route}/deal`, { playerId: host.playerId });
+  const started = Date.now();
+  await call('POST', `${route}/action`, { playerId: host.playerId, action: 'stand' });
+  const hit = await next();
+  assert.ok(Date.now() - started >= 850, 'the bot does not play immediately');
+  assert.equal(hit.data.state, 'PLAYER_TURNS');
+  assert.equal(hit.data.seats[1].total, 17);
+  assert.equal(hit.data.seats[1].cards.length, 3);
+  const stood = await next();
+  assert.equal(stood.data.state, 'ROUND_OVER');
+  assert.equal(stood.data.seats[1].hands[0].result, 'PUSH');
+  await call('POST', `${route}/leave`, { playerId: host.playerId });
+  assert.equal((await next()).type, 'room-closed');
+  assert.equal(await next(), null, 'room disposal ends the stream');
+});
+
+test('event subscriptions are restricted to the solo human and do not change multiplayer', async () => {
+  for (const solo of [true, false]) {
+    const { data: host } = await call('POST', '/api/rooms', { name: 'Sam', solo });
+    const route = `/api/rooms/${host.code}`;
+    assert.equal((await call('GET', `${route}/events?playerId=unknown`)).status, 403);
+    if (!solo) {
+      assert.equal((await call('GET', `${route}/events?playerId=${host.playerId}`)).status, 403);
+      assert.equal((await call('POST', `${route}/players`, { name: 'Jay' })).status, 201);
+    }
+    await call('POST', `${route}/leave`, { playerId: host.playerId });
+  }
+});

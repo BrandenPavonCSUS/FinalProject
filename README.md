@@ -24,17 +24,23 @@ other players cannot join the solo table.
 
 Place your bet, then Deal. Chip bets the table minimum automatically each round and
 plays its own hand against the dealer: hit on 16 or less, stand on 17 or more (including
-soft 17), with no double down or split. Each bot decision takes about one second;
-updates appear with the table's regular one-second refresh. Results and payouts follow
-the same rules as human hands. Play next round places a fresh bot wager; Play Again
-resets both balances. Like any player, a bot without enough chips for the minimum sits
-out until a new game. Leaving closes the solo table and cancels pending bot moves.
+soft 17), with no double down or split. Each bot decision takes about one second and is sent
+immediately to your screen using a solo event stream, without waiting for the next poll.
+Normal network and browser scheduling can add a small delay; polling remains a fallback
+if the connection drops. Results and payouts follow the same rules as human hands; the
+bot's result labels are WIN, LOSE, PUSH, BLACKJACK or BUST.
+
+Play next round places a fresh bot wager; Play Again resets both balances. If Chip
+has fewer chips than the minimum at the start of a round, the solo game adds only the
+shortfall before placing the minimum bet, so the bot always participates. This practice
+funding applies only to the solo bot; human balances and multiplayer betting rules
+are unchanged. Leaving closes the solo table, event stream and pending bot moves.
 
 `BotPlayer` extends `Player`; its default `StandOn17Strategy` is a separate, replaceable
 class. `GameRoom` owns the server timers, so bot moves do not depend on browser clicks
 or polling. Tests in `test/bot.test.js` use fixed decks and an injected clock to check
 one-second delays, repeated hits, all five results, minimum bets and cleanup. The HTTP
-suite also verifies a real automatic turn.
+suite also verifies real automatic turns and immediate event-stream delivery.
 
 ### Playing with friends (rooms)
 

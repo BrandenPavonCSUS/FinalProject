@@ -2,7 +2,10 @@
 // Shows the joined room: dealer, five seats, your chips, wager form,
 // Draw / Stay / Double / Split on your turn, each hand's outcome and next round.
 // The server holds the game; this page asks it for the latest table about once a second,
-// so every player in the room sees the same seats and cards.
+// so every player in the room sees the same seats and cards. Solo bot moves
+// also arrive over an event stream as soon as the server makes them.
+
+import { SoloUpdates } from './solo-updates.js';
 
 import {
   api, clearSession, getSession, LOBBY_MESSAGE, ROOM_JOINED,
@@ -44,6 +47,7 @@ const RESULT_TEXT = {
 let pollTimer = null;
 let lastView = null;
 let lastViewJson = null; // most recent rendered view; unchanged polls leave cards alone
+const soloUpdates = new SoloUpdates({ getSession, onView: render, onClosed: roomClosed });
 const shownCards = new Map(); // displayed card count by hand, so only new cards animate
 
 // one card sprite from ui/assets/cards.png; face-down cards show the blue back
@@ -82,12 +86,13 @@ function handText(cards, total, emptyText) {
 }
 
 // examples: "Win +10", "Lose -10", "Push"
-function resultLine(hand) {
+function resultLine(hand, isBot) {
   const net = hand.paid - hand.bet;
   const p = document.createElement('p');
   p.className = 'hand-result';
   p.classList.add(net > 0 ? 'is-win' : net < 0 ? 'is-loss' : 'is-push');
-  p.textContent = net === 0 ? RESULT_TEXT[hand.result] : `${RESULT_TEXT[hand.result]} ${net > 0 ? '+' : '-'}${Math.abs(net)}`;
+  const label = isBot ? hand.result : RESULT_TEXT[hand.result];
+  p.textContent = net === 0 ? label : `${label} ${net > 0 ? '+' : '-'}${Math.abs(net)}`;
   return p;
 }
 
@@ -117,7 +122,7 @@ function renderHand(seat, index, hand, handIndex) {
   else text.textContent = handText(hand.cards, hand.total, '') + (hand.doubled ? ' · Doubled' : '');
 
   div.append(cards, text);
-  if (hand.result) div.append(resultLine(hand));
+  if (hand.result) div.append(resultLine(hand, seat.isBot));
   return div;
 }
 
@@ -225,6 +230,7 @@ function renderFinalStandings(view) {
 
 
 function render(view) {
+  if (view.solo) soloUpdates.connect(getSession());
   const json = JSON.stringify(view);
   if (json === lastViewJson) return; // nothing changed since the last poll: keep the cards as they are
   const previousState = lastView?.state;
@@ -287,12 +293,14 @@ function roomClosed() {
   window.showScreen?.('lobby');
 }
 
-async function refresh() {
+async function refresh({ force = false } = {}) {
+  if (!force && soloUpdates.isLive()) return;
   const session = getSession();
   if (!session) return;
   const res = await api('GET', `/api/rooms/${encodeURIComponent(session.code)}?playerId=${encodeURIComponent(session.playerId)}`);
   if (getSession()?.code !== session.code ||
     getSession()?.playerId !== session.playerId) return;
+  if (!force && soloUpdates.isLive()) return; // an in-flight poll must not overwrite a live move
   if (res.status === 404 || (res.ok && !res.data.you)) return roomClosed();
   if (res.ok) render(res.data);
 }
@@ -304,6 +312,7 @@ function startPolling() {
 }
 
 function stopPolling() {
+  soloUpdates.close();
   if (pollTimer !== null) window.clearInterval(pollTimer);
   pollTimer = null;
   lastViewJson = null;
@@ -325,7 +334,7 @@ async function send(route, body = {}) {
   } else {
     showMessage(res.data?.error ?? 'Request failed. Please retry.');
     lastViewJson = null; // force a redraw to restore disabled buttons
-    refresh();
+    refresh({ force: true });
   }
 }
 
