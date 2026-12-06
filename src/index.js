@@ -29,3 +29,5 @@ export { PayoutRule, ThreeToTwo, SixToFive } from './money/payoutRules.js';
 export { Wager, Bet, BetDecorator, DoubleDownBet, SplitHandBet } from './money/wagers.js';
 export { TableBets } from './money/TableBets.js';
 export { Subject, Observer } from './shared/observer.js';
+
+export { BotPlayer, StandOn17Strategy } from './players/BotPlayer.js';

@@ -1,6 +1,7 @@
 // Blackjack Rooms - Room Codes, Creating and Joining (SCRUM-29)
 
 import { BlackjackGame } from '../game/BlackjackGame.js';
+import { BotPlayer } from '../players/BotPlayer.js';
 import { Player } from '../players/Player.js';
 import { GameRoom } from './GameRoom.js';
 
@@ -46,12 +47,19 @@ export class RoomManager {
     return typeof code === 'string' ? code.replace(/\s+/g, '').toUpperCase() : '';
   }
 
-  createRoom(name) {
+  createRoom(name, { solo = false } = {}) {
     const checked = RoomManager.checkName(name);
     if (checked.error) return { ok: false, error: checked.error };
     const player = new Player({ id: this.#newId(), name: checked.name });
-    const game = new BlackjackGame({ hostId: player.getId(), deckFactory: this.#deckFactory });
-    const room = new GameRoom({ code: this.#uniqueCode(), host: player, game });
+    const game = new BlackjackGame({
+      hostId: player.getId(), deckFactory: this.#deckFactory,
+      ...(solo ? { maxSeats: 2 } : {}),
+    });
+    const room = new GameRoom({ code: this.#uniqueCode(), host: player, game, solo });
+    if (solo) {
+      game.seatPlayer(new BotPlayer({ id: this.#newId() }));
+      room.prepareBots();
+    }
     this.#rooms.set(room.getRoomCode(), room);
     return { ok: true, room, player };
   }
@@ -60,7 +68,7 @@ export class RoomManager {
     const checked = RoomManager.checkName(name);
     if (checked.error) return { ok: false, error: checked.error };
     const room = this.getRoom(code);
-    if (!room) return { ok: false, error: RoomError.ROOM_NOT_FOUND };
+    if (!room || room.isSolo()) return { ok: false, error: RoomError.ROOM_NOT_FOUND };
     if (room.isFull()) return { ok: false, error: RoomError.ROOM_FULL };
     const player = new Player({ id: this.#newId(), name: checked.name });
     if (!room.join(player)) return { ok: false, error: RoomError.ROOM_FULL };
@@ -75,7 +83,10 @@ export class RoomManager {
   leaveRoom(code, playerId) {
     const room = this.getRoom(code);
     if (!room || !room.leave(playerId)) return false;
-    if (room.isEmpty()) this.#rooms.delete(room.getRoomCode());
+    if (room.getPlayers().every(player => player.isBot())) {
+      room.dispose();
+      this.#rooms.delete(room.getRoomCode());
+    }
     return true;
   }
 

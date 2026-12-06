@@ -141,6 +141,12 @@ function renderSeat(seat, index, view) {
   name.className = 'seat-name';
   name.textContent = seat.name;
   header.append(name);
+  if (seat.isBot) {
+    const bot = document.createElement('span');
+    bot.className = 'bot-badge';
+    bot.textContent = 'BOT';
+    header.append(bot);
+  }
   if (seat.isYou) header.append(badge('./assets/badge-you.png', 'You'));
   if (seat.isHost) header.append(badge('./assets/badge-host.png', 'Host'));
 
@@ -238,6 +244,8 @@ function render(view) {
   }
 
   els.roomCode.textContent = view.code;
+  document.querySelector('#room-code-info').hidden = view.solo;
+  document.querySelector('#solo-label').hidden = !view.solo;
   const seated = view.seats.filter(Boolean).length;
   els.roomCount.textContent = `${seated} / ${view.maxPlayers} players`;
 

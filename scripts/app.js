@@ -2,7 +2,7 @@
 // Every browser tab or device that opens the site talks to this one server,
 // so players on different screens share the same rooms.
 //
-//   POST /api/rooms                    { name }      create a room      -> { code, playerId }
+//   POST /api/rooms                    { name, solo? } create a room      -> { code, playerId }
 //   POST /api/rooms/CODE/players       { name }      join a room        -> { code, playerId }
 //   GET  /api/rooms/CODE?playerId=ID                 what that player sees
 //   POST /api/rooms/CODE/bet           { playerId, amount }  place a wager before dealing
@@ -60,8 +60,9 @@ async function handleApi(req, res, url, rooms) {
   const [, , code, action] = parts;
 
   if (req.method === 'POST' && !code) {
-    const { name } = await readJson(req);
-    return sendResult(res, rooms.createRoom(name));
+    const { name, solo = false } = await readJson(req);
+    if (typeof solo !== 'boolean') throw new BadRequest('solo must be a boolean.');
+    return sendResult(res, rooms.createRoom(name, { solo }));
   }
   if (req.method === 'POST' && action === 'players') {
     const { name } = await readJson(req);
