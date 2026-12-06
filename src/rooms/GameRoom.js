@@ -1,7 +1,7 @@
 // Blackjack Rooms - One Table Players Join with a Code (SCRUM-29)
 
 import { BlackjackGame } from '../game/BlackjackGame.js';
-import { Player } from '../players/Player.js';
+import { Player, STARTING_CHIPS } from '../players/Player.js';
 import { GameState } from '../game/GameState.js';
 
 // a room wraps one BlackjackGame; whoever creates it is the host
@@ -193,6 +193,7 @@ export class GameRoom {
         cards: dealerHand.getCards().map(cardView),
         total: dealerHand.size() === 0 || dealerHand.hasHiddenCard() ? null : dealerHand.getValue(),
       },
+      startingChips: STARTING_CHIPS,
       seats: game.getSeats().map((player) => (player === null ? null : {
         name: player.getName(),
         isBot: player.isBot(),
@@ -202,6 +203,7 @@ export class GameRoom {
         inRound: game.isInRound(player.getId()),
         balance: player.getWallet().getBalance(),
         bet: game.getBet(player.getId()),
+        ...chipSummary(game, player, cashier.getMinBet()),
         cards: player.getHand().getCards().map(cardView),
         total: handTotal(player.getHand()),
         hands: player.getHands().map((hand) => ({
@@ -212,6 +214,19 @@ export class GameRoom {
       })),
     };
   }
+}
+
+// SCRUM-52: net win or loss for the game, and whether the player can still afford a bet.
+// A bet that is still in play counts as the player's chips until the round is settled.
+function chipSummary(game, player, minBet) {
+  const state = game.getState();
+  const settled = state === GameState.ROUND_OVER || state === GameState.GAME_OVER;
+  const inPlay = settled ? 0 : game.getBet(player.getId());
+  const balance = player.getWallet().getBalance();
+  return {
+    net: balance + inPlay - STARTING_CHIPS,
+    outOfChips: inPlay === 0 && balance < minBet,
+  };
 }
 
 function handTotal(hand) {

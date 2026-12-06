@@ -148,7 +148,7 @@
             </p>
 
             <!-- bet before the deal: quick chips set the amount -->
-            <form id="bet-form" class="bet-form" hidden>
+            <form id="bet-form" class="bet-form" novalidate>
               <div class="chip-row" aria-label="Quick bet amounts">
                 <button class="bet-chip" type="button" data-chip="10">10</button>
                 <button class="bet-chip" type="button" data-chip="25">25</button>
@@ -162,7 +162,7 @@
             <button class="table-button" type="button" data-action="unbet" hidden>Cancel bet</button>
 
             <!-- your turn: available moves for the active hand -->
-            <div id="action-bar" class="action-bar" aria-label="Your action" hidden>
+            <div id="action-bar" class="action-bar" aria-label="Your action">
               <button class="table-button" type="button" data-move="hit" aria-keyshortcuts="H" title="Hit (H)">Hit</button>
               <button class="table-button" type="button" data-move="stand" aria-keyshortcuts="S" title="Stand (S)">Stand</button>
               <button class="table-button" type="button" data-move="double">Double down</button>
@@ -172,8 +172,8 @@
             <p id="table-message" class="table-message" role="alert" hidden></p>
 
             <div class="table-controls">
-              <button class="deal-button" type="button" data-action="deal" aria-label="Deal" disabled></button>
-              <button class="table-button next-round-button" type="button" data-action="next-round" hidden>Play next round</button>
+              <button class="deal-button" type="button" data-action="deal" aria-label="Deal" aria-keyshortcuts="D" title="Deal (D)" disabled></button>
+              <button class="table-button next-round-button" type="button" data-action="next-round" disabled>Play next round</button>
               <!-- table.js replaces this message; it only stays if the page was opened as a file -->
               <p id="table-status" class="table-status" role="status" aria-live="polite">
                 Start the game with <code>npm start</code>, then open http://localhost:8080 to load the table.

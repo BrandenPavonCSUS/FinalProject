@@ -118,12 +118,19 @@ function renderHand(seat, index, hand, handIndex) {
   const text = document.createElement('p');
   text.className = 'hand-text';
   if (seat.waiting) text.textContent = 'In next round';
+  else if (hand.cards.length === 0 && seat.outOfChips) text.textContent = 'Out of chips';
   else if (hand.cards.length === 0) text.textContent = seat.bet > 0 ? 'Bet placed' : 'No bet yet';
   else text.textContent = handText(hand.cards, hand.total, '') + (hand.doubled ? ' · Doubled' : '');
 
   div.append(cards, text);
   if (hand.result) div.append(resultLine(hand, seat.isBot));
   return div;
+}
+
+// "1,250 (+250)", "800 (−200)", "1,000 (+0)"
+function chipText(balance, net) {
+  const sign = net < 0 ? '\u2212' : '+';
+  return `${balance.toLocaleString('en-US')} (${sign}${Math.abs(net).toLocaleString('en-US')})`;
 }
 
 function renderSeat(seat, index, view) {
@@ -157,7 +164,9 @@ function renderSeat(seat, index, view) {
 
   const chips = document.createElement('p');
   chips.className = 'seat-chips';
-  chips.textContent = `Chips ${seat.balance}` + (seat.bet > 0 ? ` · Bet ${seat.bet}` : '');
+  // SCRUM-52: balance with the net win or loss for the game, signed so it never relies on color
+  chips.textContent = `Chips ${chipText(seat.balance, seat.net)}` + (seat.bet > 0 ? ` · Bet ${seat.bet}` : '');
+  li.classList.toggle('is-out', seat.outOfChips);
 
   li.append(header, ...seat.hands.map((hand, i) => renderHand(seat, index, hand, i)), chips);
   return li;
@@ -262,21 +271,24 @@ function render(view) {
   const { you } = view;
   els.balance.textContent = you.balance;
   els.bet.textContent = you.bet > 0 ? `Bet ${you.bet}` : '';
-  els.betForm.hidden = !you.canBet;
+  // SCRUM-72: table buttons stay on screen; ones that are not available right now are disabled
+  els.betForm.hidden = false;
+  for (const control of els.betForm.querySelectorAll('button, input')) control.disabled = !you.canBet;
   els.betAmount.min = view.minBet;
   els.betAmount.max = Math.min(view.maxBet, you.balance);
   els.unbet.hidden = !(view.state === 'WAITING_FOR_PLAYERS' && you.bet > 0);
 
   // SCRUM-30: during a round the buttons stay on screen for everyone in it,
   // disabled (not hidden) when it is not their turn
-  els.actionBar.hidden = !(you.inRound && view.state === 'PLAYER_TURNS');
+  els.actionBar.hidden = false;
   for (const button of els.actionBar.querySelectorAll('[data-move]')) {
     button.disabled = !you.actions[button.dataset.move];
   }
 
-  els.deal.hidden = view.state === 'ROUND_OVER';
+  els.deal.hidden = false;
   els.deal.disabled = !view.canDeal;
-  els.nextRound.hidden = !you.canNextRound;
+  els.nextRound.hidden = false;
+  els.nextRound.disabled = !you.canNextRound;
   els.status.textContent = statusFor(view);
 }
 
@@ -356,15 +368,15 @@ for (const button of els.actionBar.querySelectorAll('[data-move]')) {
   });
 }
 
-// SCRUM-30: keyboard shortcuts H (Hit) and S (Stand), on your turn only
-const SHORTCUTS = { h: 'hit', s: 'stand' };
+// SCRUM-30 / SCRUM-72: keyboard shortcuts H (Hit), S (Stand) and D (Deal); a shortcut does nothing while its button is disabled
+const SHORTCUTS = { h: '[data-move="hit"]', s: '[data-move="stand"]', d: '[data-action="deal"]' };
 document.addEventListener('keydown', (event) => {
   if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
   if (event.target.closest?.('input, textarea, select, [contenteditable]')) return; // typing a name, code or bet
-  const move = SHORTCUTS[event.key?.toLowerCase()];
-  if (!move || els.actionBar.hidden) return;
-  const button = els.actionBar.querySelector(`[data-move="${move}"]`);
-  if (!button || button.disabled) return;
+  const selector = SHORTCUTS[event.key?.toLowerCase()];
+  if (!selector || document.querySelector('#table-screen')?.classList.contains('is-hidden')) return;
+  const button = document.querySelector(`#table-screen ${selector}`);
+  if (!button || button.hidden || button.disabled) return;
   event.preventDefault();
   button.click(); // same path as clicking, so it also locks against repeats
 });
