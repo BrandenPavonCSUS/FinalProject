@@ -55,6 +55,12 @@
           <img id="game-title" class="title-logo" src="./logo.png" alt="Blackjack" />
           <p class="subtitle">A game of chance and strategy</p>
 
+          <form class="solo-setup" data-solo-setup>
+            <label for="home-solo-name">Your name</label>
+            <input id="home-solo-name" class="solo-name" data-solo-name type="text" maxlength="12" autocomplete="nickname" placeholder="Enter a name" />
+            <button class="table-button" type="submit" data-action="single-player">Play Solo</button>
+            <p class="table-status" data-solo-message role="status" aria-live="polite"></p>
+          </form>
           <div class="chip-row" aria-label="Main menu">
             <button class="chip-button" type="button" data-action="play" aria-label="Play">
               <img src="./play-button.png" alt="Play" />
@@ -67,21 +73,24 @@
       </section>
 
       <section id="mode-screen" class="screen table-screen is-hidden" aria-labelledby="mode-heading">
-        <div class="table-panel mode-panel">
+        <div class="table-panel mode-panel" data-solo-setup>
           <p class="eyebrow">BLACKJACK TABLE</p>
           <img class="mode-logo" src="./logo.png" alt="Blackjack" />
           <h2 id="mode-heading" class="mode-prompt">Choose how you want to play</h2>
 
+          <label for="solo-name">Your name</label>
+          <input id="solo-name" data-solo-name class="solo-name" type="text" maxlength="12" autocomplete="nickname" placeholder="Enter a name" />
           <div class="mode-row" aria-label="Game mode">
-            <button class="mode-button" type="button" data-action="single-player" aria-label="Single player">
+            <button class="mode-button" type="button" data-action="single-player" aria-label="Play Solo">
               <img src="./assets/mode-single-player.png" alt="" />
+              <span>Play Solo</span>
             </button>
             <button class="mode-button" type="button" data-action="multiplayer" aria-label="Multiplayer">
               <img src="./assets/mode-multiplayer.png" alt="" />
             </button>
           </div>
 
-          <p id="mode-message" class="table-status" role="status" aria-live="polite"></p>
+          <p id="mode-message" data-solo-message class="table-status" role="status" aria-live="polite"></p>
           <button class="back-button" type="button" data-action="home">Back to title</button>
         </div>
       </section>
@@ -126,7 +135,8 @@
 
           <div class="table-panel game-table">
             <p class="room-info">
-              Room code <strong id="room-code-label" class="room-code">------</strong>
+              <span id="room-code-info">Room code <strong id="room-code-label" class="room-code">------</strong></span>
+              <span id="solo-label" hidden>Solo table · Private</span>
               <span id="room-count" class="room-count"></span>
             </p>
 
@@ -248,6 +258,7 @@
     </main>
     <script src="./app.js" defer></script>
     <script src="./lobby.js" type="module"></script>
+    <script src="./solo.js" type="module"></script>
     <script src="./table.js" type="module"></script>
   </body>
 </html>

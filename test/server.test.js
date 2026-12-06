@@ -150,3 +150,30 @@ test('paths outside the project folder are refused', async () => {
   });
   assert.ok(status === 403 || status === 404, `expected 403 or 404, got ${status}`);
 });
+
+
+test('solo API creates a private table, runs a bot without browser actions, and cleans up', async () => {
+  assert.equal((await call('POST', '/api/rooms', { name: 'Sam', solo: 'yes' })).status, 400);
+  const { data: host, status } = await call('POST', '/api/rooms', { name: 'Sam', solo: true });
+  assert.equal(status, 201);
+  const route = `/api/rooms/${host.code}`;
+  assert.equal((await call('POST', `${route}/players`, { name: 'Guest' })).status, 404);
+  const view = (await call('GET', `${route}?playerId=${host.playerId}`)).data;
+  assert.equal(view.you.isHost, true);
+  assert.equal(view.solo, true);
+  assert.deepEqual(view.seats.map(seat => seat.isBot), [false, true]);
+  assert.equal(view.seats[1].bet, view.minBet);
+  await call('POST', `${route}/bet`, { playerId: host.playerId, amount: 10 });
+  nextRanks = ['10', '10', '10', '8', '7', '7'];
+  await call('POST', `${route}/deal`, { playerId: host.playerId });
+  const acting = await call('POST', `${route}/action`, { playerId: host.playerId, action: 'stand' });
+  assert.equal(acting.data.state, 'PLAYER_TURNS');
+  assert.equal(acting.data.turn.seat, 1);
+  // No GET/poll or action request is needed to trigger this timer.
+  await new Promise(resolve => setTimeout(resolve, 1100));
+  const done = (await call('GET', `${route}?playerId=${host.playerId}`)).data;
+  assert.equal(done.state, 'ROUND_OVER');
+  assert.equal(done.seats[1].hands[0].result, 'PUSH');
+  await call('POST', `${route}/leave`, { playerId: host.playerId });
+  assert.equal((await call('GET', route)).status, 404);
+});

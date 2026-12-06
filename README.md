@@ -15,6 +15,27 @@ You need [Node.js](https://nodejs.org) 18 or newer. No packages need installing.
 Open the site with `npm start` rather than double-clicking `ui/index.html`: the table imports
 the game classes from `src/`, and browsers block those imports for pages opened as files.
 
+### Playing solo (SCRUM-51)
+
+Enter your name on the home page and click **Play Solo**. You can also choose **Play**,
+then enter a name and select **Play Solo** on the mode screen. A private table opens with
+you as host and Chip, a player labeled **BOT**. No room code is needed or displayed;
+other players cannot join the solo table.
+
+Place your bet, then Deal. Chip bets the table minimum automatically each round and
+plays its own hand against the dealer: hit on 16 or less, stand on 17 or more (including
+soft 17), with no double down or split. Each bot decision takes about one second;
+updates appear with the table's regular one-second refresh. Results and payouts follow
+the same rules as human hands. Play next round places a fresh bot wager; Play Again
+resets both balances. Like any player, a bot without enough chips for the minimum sits
+out until a new game. Leaving closes the solo table and cancels pending bot moves.
+
+`BotPlayer` extends `Player`; its default `StandOn17Strategy` is a separate, replaceable
+class. `GameRoom` owns the server timers, so bot moves do not depend on browser clicks
+or polling. Tests in `test/bot.test.js` use fixed decks and an injected clock to check
+one-second delays, repeated hits, all five results, minimum bets and cleanup. The HTTP
+suite also verifies a real automatic turn.
+
 ### Playing with friends (rooms)
 
 Click **Play**, enter a name, then **Create** a room or **Join** one with its 6-character code.
@@ -29,7 +50,7 @@ The room code shows above the table; share it so others can join (up to 5 player
 | Folder | Contents |
 | --- | --- |
 | `src/cards` | `Card`, `Deck` (52 cards, shuffle, draw) and `Hand` (ace rule, bust, blackjack) |
-| `src/players` | `Player`: a seated person with a `Hand` and a chip `Wallet` |
+| `src/players` | `Player`: a seated person with a `Hand` and a chip `Wallet`; `BotPlayer` and `StandOn17Strategy` for solo play |
 | `src/game` | `BlackjackGame` (seats, host, wagers, deal, turns, dealer actions, payouts, next round), plus `GameState` and `PlayerAction` |
 | `src/rooms` | `RoomManager` (room codes, create, join, leave) and `GameRoom` (one table) |
 | `scripts` | `npm start` server: serves the site and the room API in `scripts/app.js` |

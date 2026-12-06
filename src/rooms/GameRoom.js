@@ -8,13 +8,59 @@ import { GameState } from '../game/GameState.js';
 export class GameRoom {
   #code;
   #game;
+  #solo;
+  #botTimer = null;
+  #schedule;
+  #cancel;
 
-  constructor({ code, host, game = new BlackjackGame({ hostId: host?.getId?.() }) }) {
+  constructor({
+    code, host, game = new BlackjackGame({ hostId: host?.getId?.() }),
+    solo = false, schedule = setTimeout, cancel = clearTimeout,
+  }) {
     if (typeof code !== 'string' || code.length === 0) throw new TypeError('A room needs a code.');
     if (!(host instanceof Player)) throw new TypeError('A room needs a host Player.');
+    this.#solo = solo;
+    this.#schedule = schedule;
+    this.#cancel = cancel;
     this.#code = code;
     this.#game = game;
     this.#game.seatPlayer(host);
+  }
+
+  isSolo() { return this.#solo; }
+
+  // Stop pending work when the last human leaves the table.
+  dispose() {
+    if (this.#botTimer !== null) this.#cancel(this.#botTimer);
+    this.#botTimer = null;
+  }
+
+  #betBots() {
+    for (const bot of this.getPlayers().filter(player => player.isBot())) {
+      if (this.#game.canBet(bot.getId())) {
+        this.#game.placeBet(bot.getId(), this.#game.getCashier().getMinBet());
+      }
+    }
+  }
+
+  #scheduleBot() {
+    if (this.#botTimer !== null) return;
+    const turn = this.#game.getTurn();
+    const bot = turn && this.#game.getPlayer(turn.playerId);
+    if (!bot?.isBot()) return;
+    this.#botTimer = this.#schedule(() => {
+      this.#botTimer = null;
+      const current = this.#game.getTurn();
+      if (current?.playerId !== turn.playerId || current.handIndex !== turn.handIndex) return;
+      this.#game.act(bot.getId(), bot.decide(bot.getHands()[turn.handIndex]));
+      this.#scheduleBot(); // another hit waits a full second too
+    }, 1000);
+    this.#botTimer?.unref?.();
+  }
+
+  prepareBots() {
+    this.#betBots();
+    this.#scheduleBot();
   }
 
   getRoomCode() { return this.#code; }
@@ -34,51 +80,64 @@ export class GameRoom {
   // seat a player in the next empty seat; returns false when the room is full
   // someone who arrives during a round waits for the next deal
   join(player) {
-  if (this.#game.getState() === GameState.GAME_OVER) return false;
-  if (this.isFull()) return false;
-  if (this.#game.seatPlayer(player) === -1) return false;
-  player.setWaitingForNextRound(this.#game.isRoundInProgress());
-  return true;
-}
+    if (this.#solo || this.#game.getState() === GameState.GAME_OVER) return false;
+    if (this.isFull()) return false;
+    if (this.#game.seatPlayer(player) === -1) return false;
+    player.setWaitingForNextRound(this.#game.isRoundInProgress());
+    return true;
+  }
 
   // free the seat; if the host leaves, the next seated player becomes host
   leave(playerId) {
     const wasHost = this.#game.isHost(playerId);
+    if (this.#game.getPlayer(playerId)?.isBot()) return false;
     if (!this.#game.removePlayer(playerId)) return false;
     const [next] = this.getPlayers();
     if (wasHost && next) this.#game.transferHost(next.getId());
+    this.#scheduleBot();
     return true;
   }
 
   // the host deals to begin a round (SCRUM-6) after a wager is placed
   startGame(playerId) {
-    return this.#game.dealInitialCards(playerId);
+    const dealt = this.#game.dealInitialCards(playerId);
+    if (dealt) this.#scheduleBot();
+    return dealt;
   }
 
   // place a pre-deal wager; returns { ok } or { ok: false, error }
   placeBet(playerId, amount) {
+    if (this.#game.getPlayer(playerId)?.isBot()) return { ok: false, error: 'Bots bet automatically.' };
     return this.#game.placeBet(playerId, amount);
   }
 
   cancelBet(playerId) {
+    if (this.#game.getPlayer(playerId)?.isBot()) return false;
     return this.#game.cancelBet(playerId);
   }
 
   // hit, stand, double or split the active hand
   act(playerId, action) {
-    return this.#game.act(playerId, action);
+    if (this.#game.getPlayer(playerId)?.isBot()) return false;
+    const acted = this.#game.act(playerId, action);
+    if (acted) this.#scheduleBot();
+    return acted;
   }
 
   // after results, the host clears the table and players retain their chips
   nextRound(playerId) {
-    return this.#game.startNextRound(playerId);
+    const started = this.#game.startNextRound(playerId);
+    if (started) this.prepareBots();
+    return started;
   }
   endGame(playerId) {
-  return this.#game.endGame(playerId);
+    return this.#game.endGame(playerId);
   }
 
   playAgain(playerId) {
-  return this.#game.playAgain(playerId);
+    const restarted = this.#game.playAgain(playerId);
+    if (restarted) this.prepareBots();
+    return restarted;
   }
 
   // everything one player's screen needs, as plain data; hidden cards are never sent
@@ -90,6 +149,7 @@ export class GameRoom {
     const turn = game.getTurn();
     return {
       code: this.#code,
+      solo: this.#solo,
       state: game.getState(),
       maxPlayers: this.getMaxPlayers(),
       minBet: cashier.getMinBet(),
@@ -117,6 +177,7 @@ export class GameRoom {
       },
       seats: game.getSeats().map((player) => (player === null ? null : {
         name: player.getName(),
+        isBot: player.isBot(),
         isHost: game.isHost(player.getId()),
         isYou: player.getId() === viewerId,
         waiting: player.isWaitingForNextRound(),
